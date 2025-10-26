@@ -1,7 +1,7 @@
 import networkx as nx
 import matplotlib.pyplot as plt
 import numpy as np
-from data_loader import CognitiveGraphDataset
+from core.data_loader import CognitiveGraphDataset
 from typing import Dict,List
 
 class CognitiveEvaluator:
@@ -141,7 +141,7 @@ class CognitiveEvaluator:
 # 使用示例
 def demo_education_ai():
     """演示教育AI功能"""
-    from train import CognitiveTrainer
+    from trainers.train import CognitiveTrainer
 
     # 数学和计算机科学概念
     math_cs_concepts = [

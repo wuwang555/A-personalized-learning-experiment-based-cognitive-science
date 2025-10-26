@@ -1,8 +1,8 @@
 import jieba
 import numpy as np
 import networkx as nx
-from typing import List, Dict, Tuple
-from config import CORE_CONCEPT_DEFINITIONS, CONCEPT_DOMAINS, META_STRUCTURE_MAP
+from typing import List, Dict
+from utils.config import CORE_CONCEPT_DEFINITIONS, CONCEPT_DOMAINS, META_STRUCTURE_MAP
 
 
 class CognitiveGraphDataset:
@@ -134,7 +134,7 @@ class CognitiveGraphDataset:
         words = jieba.cut(text)
         stop_words = {'的', '是', '在', '和', '与', '或', '等', '这个', '那个', '一种',
                       '研究', '包括', '通过', '给定', '任何', '两个', '某种', '一个',
-                      '各种', '不同', '重要', '主要', '基本', '具有', '进行',','}
+                      '各种', '不同', '重要', '主要', '基本', '具有', '进行',',',';','.'}
 
         filtered_words = [
             word for word in words

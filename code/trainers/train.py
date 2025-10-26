@@ -1,11 +1,10 @@
 import numpy as np
 import matplotlib.pyplot as plt
-from data_loader import CognitiveGraphDataset
-from model import EnergyMinimizationModel
-import networkx as nx
+from core.data_loader import CognitiveGraphDataset
+from core.model import EnergyMinimizationModel
 from typing import List
 import random
-from data_saver import CognitiveDataSaver
+from utils.data_saver import CognitiveDataSaver
 #全局变量存储
 Globaliterations_1=10000#完整测试迭代次数
 Globaliterations_2=10000#测试迭代次数

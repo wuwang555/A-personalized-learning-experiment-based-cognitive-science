@@ -1,0 +1,381 @@
+import numpy as np
+from typing import Dict, List, Tuple, Optional
+import random
+from core.model import EnergyMinimizationModel
+from core.data_loader import CognitiveGraphDataset
+from trainers.AI_enhanced_trainer import AIEnhancedCognitiveTrainer
+from trainers.branch_enhanced_trainer import BranchEnhancedCognitiveTrainer
+from optimizers.AI_Cognitive_optimizer import CognitiveAIOptimizer
+from optimizers.branch_explorer import BranchExplorationOptimizer
+
+
+class HybridCognitiveTrainer:
+    """AI-分支混合训练器 - 增强版本"""
+
+    def __init__(self, learning_profile: Dict = None):
+        self.dataset = CognitiveGraphDataset()
+        self.model = EnergyMinimizationModel()
+        self.learning_profile = learning_profile or {}
+
+        # 初始化两个训练器
+        self.ai_trainer = AIEnhancedCognitiveTrainer(learning_profile)
+        self.branch_trainer = BranchEnhancedCognitiveTrainer(learning_profile)
+
+        # 混合训练状态
+        self.current_mode = "ai"
+        self.mode_switch_log = []
+        self.energy_history = []
+        self.compression_history = []  # 🆕 新增：记录压缩事件
+        self.migration_history = []  # 🆕 新增：记录迁移事件
+        self.stagnation_count = 0
+        self.best_energy = float('inf')
+        self.iteration_count = 0
+
+        # 增强的切换阈值配置
+        self.switch_thresholds = {
+            'stagnation_iterations': 600,
+            'energy_improvement_threshold': 0.003,
+            'min_ai_phase': 800,
+            'min_branch_phase': 400,
+            'max_stagnation_before_switch': 2
+        }
+
+    def train_hybrid(self, concept_list: List[str], iterations: int = 15000) -> Dict:
+        """增强的混合训练主函数"""
+        print("🔄 启动AI-分支混合训练...")
+        print(f"学习风格: {self.learning_profile}")
+
+        # 初始化
+        concepts = self.dataset.load_concepts(concept_list)
+        graph = self.dataset.build_initial_graph(concepts)
+
+        initial_energy = self.model._calculate_network_energy(graph)
+        self.energy_history.append(initial_energy)
+        self.best_energy = initial_energy
+
+        print(f"初始网络能耗: {initial_energy:.3f}")
+        print("开始混合训练循环...\n")
+
+        # 主训练循环
+        for i in range(iterations):
+            self.iteration_count = i
+
+            # 决定当前模式
+            self._decide_training_mode(i)
+
+            # 执行当前模式的训练
+            if self.current_mode == "ai":
+                graph, energy_improvement, compressions, migrations = self._run_ai_phase(graph, i)
+            else:
+                graph, energy_improvement, compressions, migrations = self._run_branch_phase(graph, i)
+
+            # 🆕 记录认知事件
+            self._record_cognitive_events(i, compressions, migrations)
+
+            # 更新能量历史
+            current_energy = self.model._calculate_network_energy(graph)
+            self.energy_history.append(current_energy)
+
+            # 检查能量改善
+            improvement = self.best_energy - current_energy
+            if improvement > self.switch_thresholds['energy_improvement_threshold']:
+                self.best_energy = current_energy
+                self.stagnation_count = 0
+            else:
+                self.stagnation_count += 1
+
+            # 增强的进度报告
+            if i % 500 == 0:
+                total_improvement = ((initial_energy - current_energy) / initial_energy * 100)
+                unique_migrations = len(set((m['principle_node'], m['from_node'], m['to_node'])
+                                            for m in self.migration_history))
+                print(f"迭代 {i}: 模式={self.current_mode.upper()}, 能耗={current_energy:.3f}, "
+                      f"改善={total_improvement:.1f}%, 迁移类型={unique_migrations}, 停滞={self.stagnation_count}")
+
+        return self._enhanced_final_analysis(graph, initial_energy, concepts)
+
+    def _record_cognitive_events(self, iteration: int, compressions: List, migrations: List):
+        """记录认知事件"""
+        for compression in compressions:
+            if isinstance(compression, dict) and 'center' in compression:
+                record = compression.copy()
+                record['iteration'] = iteration
+                record['global_energy'] = self.energy_history[-1] if self.energy_history else 0
+                record['active_mode'] = self.current_mode
+                self.compression_history.append(record)
+
+        for migration in migrations:
+            if isinstance(migration, dict) and 'principle_node' in migration:
+                record = migration.copy()
+                record['iteration'] = iteration
+                record['global_energy'] = self.energy_history[-1] if self.energy_history else 0
+                record['active_mode'] = self.current_mode
+                self.migration_history.append(record)
+
+    def _decide_training_mode(self, current_iteration: int):
+        """增强的模式决策"""
+        # 初始阶段使用AI优化
+        if current_iteration < self.switch_thresholds['min_ai_phase']:
+            if self.current_mode != "ai":
+                self._switch_mode("ai", current_iteration, "初始AI优化阶段")
+            return
+
+        # 动态调整切换阈值
+        recent_improvement = self._calculate_recent_improvement()
+        dynamic_threshold = self.switch_thresholds['stagnation_iterations']
+        if recent_improvement < 0.001:  # 近期改善很小
+            dynamic_threshold = max(200, dynamic_threshold * 0.7)
+
+        # 检查是否需要切换
+        if self.current_mode == "ai":
+            if (self.stagnation_count >= dynamic_threshold and
+                    current_iteration - self._get_last_mode_switch() > self.switch_thresholds['min_ai_phase']):
+                self._switch_mode("branch", current_iteration,
+                                  f"AI停滞({self.stagnation_count}次)，启动分支探索")
+
+        elif self.current_mode == "branch":
+            branch_duration = current_iteration - self._get_last_mode_switch()
+            if branch_duration > self.switch_thresholds['min_branch_phase']:
+                self._switch_mode("ai", current_iteration,
+                                  f"分支探索完成({branch_duration}次)，回归AI优化")
+
+    def _calculate_recent_improvement(self) -> float:
+        """计算近期能量改善"""
+        if len(self.energy_history) < 20:
+            return 0.0
+        recent_energies = self.energy_history[-20:]
+        return (recent_energies[0] - recent_energies[-1]) / recent_energies[0]
+
+    def _switch_mode(self, new_mode: str, iteration: int, reason: str):
+        """增强的模式切换"""
+        old_mode = self.current_mode
+        self.current_mode = new_mode
+
+        current_energy = self.energy_history[-1] if self.energy_history else 0
+
+        self.mode_switch_log.append({
+            'iteration': iteration,
+            'from_mode': old_mode,
+            'to_mode': new_mode,
+            'reason': reason,
+            'energy': current_energy,
+            'stagnation_count': self.stagnation_count
+        })
+
+        print(f"🔄 模式切换: {old_mode.upper()} → {new_mode.upper()}")
+        print(f"   原因: {reason}")
+        print(f"   当前能耗: {current_energy:.3f}")
+
+        # 重置停滞计数
+        self.stagnation_count = 0
+
+    def _get_last_mode_switch(self) -> int:
+        """获取最后一次模式切换的迭代"""
+        if not self.mode_switch_log:
+            return 0
+        return self.mode_switch_log[-1]['iteration']
+
+    def _run_ai_phase(self, graph, current_iteration: int) -> Tuple:
+        """增强的AI优化阶段"""
+        # 应用当前AI参数
+        current_params = self.ai_trainer.ai_optimizer.adaptive_parameters
+        self._apply_parameters_to_model(current_params)
+
+        # 执行认知迭代
+        current_energy, compressions, migrations = self.model.forward(graph)
+
+        # 定期AI优化
+        if current_iteration % 200 == 0 and current_iteration > 500:
+            metrics = self._collect_performance_metrics(current_iteration)
+            analysis = self.ai_trainer.ai_optimizer.analyze_performance(current_iteration, metrics)
+            self.ai_trainer.ai_optimizer.apply_optimization(analysis)
+
+        return graph, current_energy, compressions, migrations
+
+    def _run_branch_phase(self, graph, current_iteration: int) -> Tuple:
+        """增强的分支探索阶段"""
+        # 获取当前最佳参数作为分支起点
+        base_params = self.ai_trainer.ai_optimizer.adaptive_parameters.copy()
+
+        # 初始化分支优化器
+        if not hasattr(self, 'branch_optimizer') or self.branch_optimizer is None:
+            self.branch_optimizer = BranchExplorationOptimizer(base_params, self.learning_profile)
+
+        # 获取当前活跃分支参数并应用
+        current_branch = self.branch_optimizer.branches[self.branch_optimizer.active_branch_id]
+        self._apply_parameters_to_model(current_branch.parameters)
+
+        # 执行认知迭代
+        current_energy, compressions, migrations = self.model.forward(graph)
+
+        # 更新分支性能
+        self._update_branch_performance(current_iteration, current_energy, compressions, migrations)
+
+        # 分支管理
+        if current_iteration % 400 == 0 and current_iteration > 1000:
+            self._manage_branches(current_iteration, graph)
+
+        return graph, current_energy, compressions, migrations
+
+    def _apply_parameters_to_model(self, params: Dict):
+        """将参数应用到认知模型"""
+        self.model.learning_rate = params.get('learning_rate', 0.1)
+        self.model.forgetting_rate = params.get('forgetting_rate', 0.002)
+        self.model.compression_thresholds['compression_score_threshold'] = params.get('compression_threshold', 0.4)
+        self.model.migration_thresholds['efficiency_threshold'] = params.get('migration_efficiency_threshold', 0.18)
+        self.model.cognitive_temperature = params.get('cognitive_temperature', 1.0)
+
+    def _collect_performance_metrics(self, iteration: int) -> Dict:
+        """收集性能指标"""
+        recent_energy = self.energy_history[-50:] if len(self.energy_history) >= 50 else self.energy_history
+        recent_compressions = [c for c in self.compression_history if c['iteration'] >= iteration - 100]
+        recent_migrations = [m for m in self.migration_history if m['iteration'] >= iteration - 100]
+
+        energy_improvement = ((self.energy_history[0] - np.mean(recent_energy)) / self.energy_history[
+            0]) if self.energy_history else 0
+
+        return {
+            'energy_improvement': max(0, energy_improvement),
+            'compression_rate': len(recent_compressions) / 100.0,
+            'migration_diversity': len(set((m['principle_node'], m['from_node'], m['to_node'])
+                                           for m in recent_migrations)),
+            'learning_efficiency': self._calculate_learning_efficiency(recent_energy)
+        }
+
+    def _calculate_learning_efficiency(self, recent_energy: List[float]) -> float:
+        """计算学习效率"""
+        if len(recent_energy) < 2:
+            return 0.5
+        energy_reduction = (recent_energy[0] - recent_energy[-1]) / recent_energy[0]
+        stability = 1.0 - (np.std(recent_energy) / np.mean(recent_energy))
+        return (energy_reduction + stability) / 2
+
+    def _update_branch_performance(self, iteration: int, energy: float, compressions: List, migrations: List):
+        """更新分支性能记录"""
+        if not hasattr(self, 'branch_optimizer'):
+            return
+
+        current_branch = self.branch_optimizer.branches[self.branch_optimizer.active_branch_id]
+
+        # 计算性能指标
+        recent_energy = self.energy_history[-20:] if len(self.energy_history) >= 20 else self.energy_history
+        energy_improvement = ((self.energy_history[0] - np.mean(recent_energy)) / self.energy_history[
+            0]) if self.energy_history else 0
+
+        performance_record = {
+            'iteration': iteration,
+            'energy_improvement': max(0, energy_improvement),
+            'migration_diversity': len(set((m['principle_node'], m['from_node'], m['to_node'])
+                                           for m in migrations)),
+            'stability': 0.8,
+            'compression_count': len(compressions),
+            'global_energy': energy
+        }
+
+        current_branch.performance_history.append(performance_record)
+
+        # 限制历史记录长度
+        if len(current_branch.performance_history) > 50:
+            current_branch.performance_history = current_branch.performance_history[-50:]
+
+    def _manage_branches(self, iteration: int, graph):
+        """分支管理"""
+        if not hasattr(self, 'branch_optimizer'):
+            return
+
+        try:
+            # 评估分支
+            branch_fitness = {}
+            for branch_id, branch in self.branch_optimizer.branches.items():
+                fitness = branch.calculate_fitness(iteration)
+                branch_fitness[branch_id] = fitness
+
+            if branch_fitness:
+                best_branch_id = max(branch_fitness, key=branch_fitness.get)
+                if best_branch_id != self.branch_optimizer.active_branch_id:
+                    old_branch = self.branch_optimizer.active_branch_id
+                    self.branch_optimizer.active_branch_id = best_branch_id
+                    print(f"  🌿 分支切换: {old_branch} → {best_branch_id}")
+
+        except Exception as e:
+            print(f"分支管理错误: {e}")
+
+    def _enhanced_final_analysis(self, graph, initial_energy, concepts):
+        """增强的最终分析"""
+        final_energy = self.model._calculate_network_energy(graph)
+        total_improvement = ((initial_energy - final_energy) / initial_energy * 100)
+
+        print(f"\n🎉 混合训练完成!")
+        print("=" * 60)
+        print(f"最终结果:")
+        print(f"  • 能耗改善: {total_improvement:.1f}%")
+        print(f"  • 最终能耗: {final_energy:.3f}")
+        print(f"  • 压缩事件: {len(self.compression_history)}")
+        print(f"  • 迁移事件: {len(self.migration_history)}")
+        print(f"  • 模式切换: {len(self.mode_switch_log)}次")
+
+        # 分析模式切换效果
+        if self.mode_switch_log:
+            print(f"\n🔄 模式切换分析:")
+            ai_phases = len([s for s in self.mode_switch_log if s['to_mode'] == 'ai'])
+            branch_phases = len([s for s in self.mode_switch_log if s['to_mode'] == 'branch'])
+            print(f"  AI阶段: {ai_phases}次, 分支阶段: {branch_phases}次")
+
+            for i, switch in enumerate(self.mode_switch_log[-3:]):
+                print(f"  {i + 1}. 迭代{switch['iteration']}: {switch['from_mode']}→{switch['to_mode']}")
+                print(f"     原因: {switch['reason']}")
+
+        # 🆕 新增：生成个性化学习建议
+        self._generate_hybrid_learning_suggestions(graph, concepts)
+
+        return {
+            'graph': graph,
+            'improvement': total_improvement,
+            'final_energy': final_energy,
+            'mode_switches': len(self.mode_switch_log),
+            'switch_log': self.mode_switch_log,
+            'energy_history': self.energy_history,
+            'compression_history': self.compression_history,
+            'migration_history': self.migration_history
+        }
+
+    def _generate_hybrid_learning_suggestions(self, graph, concepts):
+        """生成混合模式专属的学习建议"""
+        print(f"\n💡 混合模式学习建议")
+        print("=" * 50)
+
+        # 基于学习风格的建议
+        focus = self.learning_profile.get('focus_strength', 0.5)
+        exploration = self.learning_profile.get('exploration_tendency', 0.5)
+
+        if focus > 0.7:
+            print("  • 🎯 利用你的高度专注力，在AI优化阶段深度学习")
+        elif focus < 0.4:
+            print("  • ⏱️  采用番茄工作法，在分支探索阶段保持注意力")
+
+        if exploration > 0.7:
+            print("  • 🌍 发挥探索优势，在分支阶段大胆尝试新连接")
+        elif exploration < 0.4:
+            print("  • 🔍 在AI阶段积累信心，逐步拓展认知边界")
+
+        # 基于训练结果的分析
+        unique_migrations = len(set((m['principle_node'], m['from_node'], m['to_node'])
+                                    for m in self.migration_history))
+
+        if unique_migrations < 3:
+            print("  • 🌉 建议增加跨领域思考，培养原理迁移能力")
+        else:
+            print(f"  • ✅ 检测到{unique_migrations}种迁移模式，跨领域连接良好")
+
+        # 模式切换建议
+        if len(self.mode_switch_log) > 3:
+            print("  • 🔄 系统频繁切换模式，建议关注学习节奏稳定性")
+        else:
+            print("  • ⚡ 模式切换合理，学习过程高效")
+
+        # 最终参数建议
+        final_params = self.ai_trainer.ai_optimizer.adaptive_parameters
+        print(f"\n🎛️  最终参数配置:")
+        print(f"  学习率: {final_params['learning_rate']:.3f} | "
+              f"探索比例: {final_params['exploration_ratio']:.3f} | "
+              f"认知温度: {final_params['cognitive_temperature']:.3f}")

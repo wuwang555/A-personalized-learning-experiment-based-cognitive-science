@@ -2,7 +2,7 @@ import time
 from collections import defaultdict
 import jieba
 import numpy as np
-from config import (
+from utils.config import (
     CORE_CONCEPT_DEFINITIONS, CONCEPT_DOMAINS,
     META_STRUCTURE_MAP, NETWORK_CONFIG, KEYWORD_CONFIG
 )

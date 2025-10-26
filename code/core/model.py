@@ -25,26 +25,26 @@ class EnergyMinimizationModel:
         self.migration_detection_times = {}  # 新增：迁移检测时间记录
         self.iteration_count = 0
 
-        # 压缩检测阈值
+        # 原有的压缩检测参数 - 降低阈值促进更多压缩
         self.compression_thresholds = {
             'min_cluster_size': 2,
-            'cohesion_threshold': 0.3,
-            'energy_sync_threshold': 0.4,
-            'domain_coherence_threshold': 0.5,
-            'compression_score_threshold': 0.4,
-            'detection_frequency': 0.5
+            'cohesion_threshold': 0.25,  # 从0.3降低到0.25
+            'energy_sync_threshold': 0.35,  # 从0.4降低到0.35
+            'domain_coherence_threshold': 0.4,  # 从0.5降低到0.4
+            'compression_score_threshold': 0.35,  # 从0.4降低到0.35
+            'detection_frequency': 0.6  # 从0.5提高到0.6
         }
 
-        # 迁移检测参数 - 改为统计模式
+        # 迁移检测参数 - 大幅降低阈值促进迁移发现
         self.migration_thresholds = {
             'min_path_length': 3,
-            'max_path_length': 6,
-            'efficiency_threshold': 0.18,  # 降低阈值增加检测
-            'min_domain_span': 1.2,  # 降低跨度要求
-            'principle_node_quality_threshold': 0.25,  # 降低质量阈值
-            'migration_cooldown': 50,  # 新增：迁移检测冷却时间
-            'min_migration_count': 3,  # 最小出现次数
-            'max_migrations_per_iteration': 5  # 增加每次迭代的最大迁移数
+            'max_path_length': 10,
+            'efficiency_threshold': 0.08,  # 从0.15大幅降低到0.08
+            'min_domain_span': 1.0,  # 从1.2降低到1.0
+            'principle_node_quality_threshold': 0.15,  # 从0.25降低到0.15
+            'migration_cooldown': 20,  # 从50大幅降低到20
+            'min_migration_count': 1,  # 从2降低到1
+            'max_migrations_per_iteration': 15  # 从5大幅增加到15
         }
 
         # 新增：迁移类型统计字典
