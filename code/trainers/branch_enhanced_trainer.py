@@ -9,8 +9,8 @@ import random
 class BranchEnhancedCognitiveTrainer:
     """分支增强的认知训练器"""
 
-    def __init__(self, learning_profile: Dict = None):
-        self.dataset = CognitiveGraphDataset()
+    def __init__(self, learning_profile: Dict = None, semantic_mode: str = 'chinese'):
+        self.dataset = CognitiveGraphDataset(semantic_mode)
         self.model = EnergyMinimizationModel()
         self.branch_optimizer = None
         self.learning_profile = learning_profile or {}

@@ -3,11 +3,11 @@ from core.data_loader import CognitiveGraphDataset
 from optimizers.AI_Cognitive_optimizer import CognitiveAIOptimizer
 from typing import Dict,List
 import numpy as np
+
 class AIEnhancedCognitiveTrainer:
     """AI增强的认知训练器"""
-
-    def __init__(self, learning_profile: Dict = None):
-        self.dataset = CognitiveGraphDataset()
+    def __init__(self, learning_profile: Dict = None, semantic_mode: str = 'chinese'):
+        self.dataset = CognitiveGraphDataset(semantic_mode=semantic_mode)
         self.model = EnergyMinimizationModel()
         self.ai_optimizer = CognitiveAIOptimizer(learning_profile)
 

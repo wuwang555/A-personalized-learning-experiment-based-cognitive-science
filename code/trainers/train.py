@@ -2,9 +2,10 @@ import numpy as np
 import matplotlib.pyplot as plt
 from core.data_loader import CognitiveGraphDataset
 from core.model import EnergyMinimizationModel
-from typing import List
+from typing import List,Dict
 import random
 from utils.data_saver import CognitiveDataSaver
+
 #全局变量存储
 Globaliterations_1=10000#完整测试迭代次数
 Globaliterations_2=10000#测试迭代次数
@@ -13,19 +14,33 @@ stay_compress_number=15#保留例子个数（完整）
 stay_compress_number_test=5#保留迁移例子个数（测试）
 class CognitiveTrainer:
     def __init__(self):
-        self.dataset = CognitiveGraphDataset()
+        self.dataset = CognitiveGraphDataset(semantic_mode='chinese')
         self.model = EnergyMinimizationModel()
         self.energy_history = []
         self.compression_history = []
         self.migration_history = []
         self.iteration_count = 0
 
+    def load_concepts_with_chinese_semantics(self, concept_list: List[str]) -> Dict:
+        """加载概念并增强中文语义特征"""
+        concepts = self.dataset.load_concepts(concept_list)
+
+        # 为每个概念添加中文语义特征
+        for concept, data in concepts.items():
+            if 'definition' in data:
+                semantic_features = self.dataset._extract_chinese_semantic_features(
+                    concept, data['definition']
+                )
+                data['chinese_semantic_features'] = semantic_features
+
+        print(f"已增强 {len(concepts)} 个概念的中文语义特征")
+        return concepts
+
     def train(self, concept_list: List[str], iterations: int = 1000):
         """训练认知模型 - 支持统计模式迁移"""
         print("=== 开始统计模式认知训练 ===")
-
-        # 加载数据
-        concepts = self.dataset.load_concepts(concept_list)
+        # 加载数据并增强中文语义特征
+        concepts = self.load_concepts_with_chinese_semantics(concept_list)
         graph = self.dataset.build_initial_graph(concepts)
 
         initial_energy = self.model._calculate_network_energy(graph)
@@ -509,6 +524,48 @@ def test_statistical_migration():
             print(f"     示例路径: {' → '.join(data['sample_path'])}")
     else:
         print("未检测到迁移模式")
+
+
+def analyze_chinese_semantic_patterns(trainer, graph, concepts):
+    """分析中文语义模式"""
+    print("\n=== 中文语义模式分析 ===")
+
+    # 分析概念的中文语义特征
+    semantic_analysis = {}
+
+    for concept, data in concepts.items():
+        if 'chinese_semantic_features' in data:
+            features = data['chinese_semantic_features']
+            semantic_analysis[concept] = {
+                '抽象层次': features.get('abstraction_level', 0),
+                '语义关系密度': features.get('relation_density', 0),
+                '认知匹配度': features.get('cognitive_match', 0),
+                '教育相关性': features.get('education_relevance', 0)
+            }
+
+    # 按抽象层次排序
+    sorted_by_abstraction = sorted(
+        semantic_analysis.items(),
+        key=lambda x: x[1]['抽象层次'],
+        reverse=True
+    )
+
+    print("\n🎯 概念抽象层次排名:")
+    for concept, features in sorted_by_abstraction[:10]:
+        abstraction = features['抽象层次']
+        level_desc = "高度抽象" if abstraction > 0.7 else "中等抽象" if abstraction > 0.4 else "具体概念"
+        print(f"  {concept:12s}: {abstraction:.3f} ({level_desc})")
+
+    # 分析语义关系模式
+    high_relation_concepts = [
+        concept for concept, features in semantic_analysis.items()
+        if features['语义关系密度'] > 0.3
+    ]
+
+    if high_relation_concepts:
+        print(f"\n🔗 高语义关系密度概念: {', '.join(high_relation_concepts[:5])}")
+
+    return semantic_analysis
 
 
 # 使用示例

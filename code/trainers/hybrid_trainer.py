@@ -1,19 +1,17 @@
 import numpy as np
 from typing import Dict, List, Tuple, Optional
-import random
 from core.model import EnergyMinimizationModel
 from core.data_loader import CognitiveGraphDataset
 from trainers.AI_enhanced_trainer import AIEnhancedCognitiveTrainer
 from trainers.branch_enhanced_trainer import BranchEnhancedCognitiveTrainer
-from optimizers.AI_Cognitive_optimizer import CognitiveAIOptimizer
 from optimizers.branch_explorer import BranchExplorationOptimizer
 
 
 class HybridCognitiveTrainer:
     """AI-分支混合训练器 - 增强版本"""
 
-    def __init__(self, learning_profile: Dict = None):
-        self.dataset = CognitiveGraphDataset()
+    def __init__(self, learning_profile: Dict = None, semantic_mode: str = 'chinese'):
+        self.dataset = CognitiveGraphDataset(semantic_mode)
         self.model = EnergyMinimizationModel()
         self.learning_profile = learning_profile or {}
 
@@ -301,7 +299,7 @@ class HybridCognitiveTrainer:
             print(f"分支管理错误: {e}")
 
     def _enhanced_final_analysis(self, graph, initial_energy, concepts):
-        """增强的最终分析"""
+        """增强的最终分析 - 添加详细报告"""
         final_energy = self.model._calculate_network_energy(graph)
         total_improvement = ((initial_energy - final_energy) / initial_energy * 100)
 
@@ -314,7 +312,16 @@ class HybridCognitiveTrainer:
         print(f"  • 迁移事件: {len(self.migration_history)}")
         print(f"  • 模式切换: {len(self.mode_switch_log)}次")
 
-        # 分析模式切换效果
+        # 🆕 新增：详细迁移类型分析（类似模式2）
+        self._report_detailed_migration_analysis()
+
+        # 🆕 新增：详细压缩质量分析（类似模式2）
+        self._report_detailed_compression_analysis(graph)
+
+        # 🆕 新增：混合模式特有分析
+        self._report_hybrid_specific_analysis()
+
+        # 原有的模式切换分析
         if self.mode_switch_log:
             print(f"\n🔄 模式切换分析:")
             ai_phases = len([s for s in self.mode_switch_log if s['to_mode'] == 'ai'])
@@ -338,6 +345,226 @@ class HybridCognitiveTrainer:
             'compression_history': self.compression_history,
             'migration_history': self.migration_history
         }
+
+    def _report_detailed_migration_analysis(self):
+        """详细的迁移类型分析 - 类似模式2"""
+        if not self.migration_history:
+            print(f"\n📊 迁移类型分析: 未检测到迁移事件")
+            return
+
+        # 统计迁移类型
+        migration_types = {}
+        for migration in self.migration_history:
+            key = (migration['principle_node'], migration['from_node'], migration['to_node'])
+            if key not in migration_types:
+                migration_types[key] = {
+                    'principle_node': migration['principle_node'],
+                    'from_node': migration['from_node'],
+                    'to_node': migration['to_node'],
+                    'count': 0,
+                    'total_efficiency': 0.0,
+                    'total_domain_span': 0.0,
+                    'sample_path': migration.get('path', []),
+                    'first_detection': migration['iteration'],
+                    'last_detection': migration['iteration']
+                }
+            migration_types[key]['count'] += 1
+            migration_types[key]['total_efficiency'] += migration['efficiency']
+            migration_types[key]['total_domain_span'] += migration['domain_span']
+            migration_types[key]['last_detection'] = migration['iteration']
+
+        # 转换为列表并计算平均指标
+        migration_list = []
+        for key, data in migration_types.items():
+            avg_efficiency = data['total_efficiency'] / data['count']
+            avg_domain_span = data['total_domain_span'] / data['count']
+
+            migration_list.append({
+                'principle_node': data['principle_node'],
+                'from_node': data['from_node'],
+                'to_node': data['to_node'],
+                'count': data['count'],
+                'avg_efficiency': avg_efficiency,
+                'avg_domain_span': avg_domain_span,
+                'sample_path': data['sample_path'],
+                'first_detection': data['first_detection'],
+                'last_detection': data['last_detection'],
+                'duration': data['last_detection'] - data['first_detection']
+            })
+
+        # 按出现次数排序
+        migration_list.sort(key=lambda x: x['count'], reverse=True)
+
+        print(f"\n🌉 原理迁移模式统计分析")
+        print("=" * 50)
+        print(f"检测到 {len(migration_list)} 种迁移模式")
+
+        principle_scores = []
+        for i, migration in enumerate(migration_list[:10]):  # 显示前10个
+            # 计算综合得分
+            frequency_score = min(1.0, migration['count'] / 10)
+            efficiency_score = migration['avg_efficiency']
+            span_score = migration['avg_domain_span'] / 3.0
+
+            score = (frequency_score * 0.4 +
+                     efficiency_score * 0.4 +
+                     span_score * 0.2) * 100
+
+            principle_scores.append((
+                migration['principle_node'],
+                score,
+                migration['count'],
+                migration['avg_efficiency'],
+                migration['avg_domain_span'],
+                migration['duration']
+            ))
+
+            # 质量评估
+            quality_indicators = []
+            if migration['count'] >= 5:
+                quality_indicators.append("🔥 高频")
+            if migration['avg_efficiency'] > 0.6:
+                quality_indicators.append("⚡ 高效")
+            if migration['avg_domain_span'] > 2.0:
+                quality_indicators.append("🌍 宽跨度")
+            if migration['duration'] > 1000:
+                quality_indicators.append("⏳ 持续")
+
+            quality_desc = " | ".join(quality_indicators) if quality_indicators else "📊 标准"
+
+            print(f"  {i + 1:2d}. {migration['principle_node']:12s} -> {migration['to_node']:12s}")
+            print(
+                f"       频次: {migration['count']:3d}次, 效率: {migration['avg_efficiency']:.3f}, 跨度: {migration['avg_domain_span']:.1f}领域")
+            if migration['sample_path']:
+                print(
+                    f"       路径: {' → '.join(migration['sample_path'][:4])}{'...' if len(migration['sample_path']) > 4 else ''}")
+            print(f"       质量: {quality_desc}")
+
+        return principle_scores
+
+    def _report_detailed_compression_analysis(self, graph):
+        """详细的压缩质量分析 - 类似模式2"""
+        if not self.compression_history:
+            print(f"\n📊 压缩质量分析: 未检测到压缩事件")
+            return
+
+        compression_quality = {}
+        for event in self.compression_history:
+            center = event.get('center', '')
+            if not center:
+                continue
+
+            cohesion = event.get('cohesion', 0.5)
+            compression_score = event.get('compression_score', 0.5)
+            compression_strength = event.get('compression_strength', 0.5)
+            cluster_type = event.get('cluster_type', 'unknown')
+
+            if center not in compression_quality:
+                compression_quality[center] = {
+                    'count': 0,
+                    'total_cohesion': 0,
+                    'total_score': 0,
+                    'total_strength': 0,
+                    'iterations': [],
+                    'cluster_types': set(),
+                    'related_nodes_sets': []
+                }
+
+            compression_quality[center]['count'] += 1
+            compression_quality[center]['total_cohesion'] += cohesion
+            compression_quality[center]['total_score'] += compression_score
+            compression_quality[center]['total_strength'] += compression_strength
+            compression_quality[center]['iterations'].append(event.get('iteration', 0))
+            compression_quality[center]['cluster_types'].add(cluster_type)
+
+            related_nodes = tuple(sorted(event.get('related_nodes', [])))
+            if related_nodes not in compression_quality[center]['related_nodes_sets']:
+                compression_quality[center]['related_nodes_sets'].append(related_nodes)
+
+        # 优化的评分计算
+        center_scores = []
+        for center, data in compression_quality.items():
+            if data['count'] > 0:
+                avg_cohesion = data['total_cohesion'] / data['count']
+                avg_score = data['total_score'] / data['count']
+                avg_strength = data['total_strength'] / data['count']
+            else:
+                avg_cohesion = 0
+                avg_score = 0
+                avg_strength = 0
+
+            # 计算稳定性
+            iterations = data['iterations']
+            if len(iterations) > 1:
+                time_spread = max(iterations) - min(iterations)
+                total_iterations = max(self.iteration_count, 1)
+                stability = min(1.0, time_spread / total_iterations * 2)
+            else:
+                stability = 0.2
+
+            # 计算多样性
+            diversity = len(data['related_nodes_sets']) / max(1, data['count'])
+            type_diversity = len(data['cluster_types'])
+
+            # 综合得分
+            base_score = data['count'] * avg_score * avg_strength
+            quality_bonus = avg_cohesion * 2 + diversity * 1.5 + type_diversity * 1.2
+            stability_factor = stability * 1.5
+
+            score = base_score * (1 + quality_bonus) * stability_factor
+
+            center_scores.append((center, score, data['count'], avg_cohesion, diversity, type_diversity, avg_strength))
+
+        # 按综合得分排序
+        center_scores.sort(key=lambda x: x[1], reverse=True)
+
+        print(f"\n🎯 概念压缩中心质量排名")
+        print("=" * 50)
+        for concept, score, count, cohesion, diversity, type_diversity, strength in center_scores[:10]:
+            cluster_types = compression_quality[concept]['cluster_types']
+            type_str = "/".join(list(cluster_types)[:2])
+
+            # 质量评估
+            quality_indicators = []
+            if strength > 0.7:
+                quality_indicators.append("💪 强压缩")
+            if cohesion > 0.6:
+                quality_indicators.append("🔗 高内聚")
+            if count >= 5:
+                quality_indicators.append("🔄 高频")
+            if diversity > 0.5:
+                quality_indicators.append("🎯 多样化")
+
+            quality_desc = " | ".join(quality_indicators) if quality_indicators else "📊 标准"
+
+            print(f"{concept:12s}: 得分{score:6.1f} (次数:{count:2d}, 内聚性:{cohesion:.3f}, 强度:{strength:.3f})")
+            print(f"               类型: {type_str:15s} | 质量: {quality_desc}")
+
+        return center_scores
+
+    def _report_hybrid_specific_analysis(self):
+        """混合模式特有分析"""
+        print(f"\n🔀 混合模式特有分析")
+        print("=" * 50)
+
+        # 分析各模式的性能
+        ai_compressions = [c for c in self.compression_history if c.get('active_mode') == 'ai']
+        branch_compressions = [c for c in self.compression_history if c.get('active_mode') == 'branch']
+
+        ai_migrations = [m for m in self.migration_history if m.get('active_mode') == 'ai']
+        branch_migrations = [m for m in self.migration_history if m.get('active_mode') == 'branch']
+
+        print(f"  • AI阶段贡献: {len(ai_compressions)}次压缩, {len(ai_migrations)}次迁移")
+        print(f"  • 分支阶段贡献: {len(branch_compressions)}次压缩, {len(branch_migrations)}次迁移")
+
+        # 分析切换效果
+        if len(self.mode_switch_log) >= 2:
+            print(f"  • 模式切换频率: 平均每{self.iteration_count / len(self.mode_switch_log):.0f}次迭代切换一次")
+
+        # 分析学习效率
+        if len(self.energy_history) > 100:
+            recent_improvement = (self.energy_history[0] - self.energy_history[-1]) / self.energy_history[0]
+            print(f"  • 总体学习效率: {recent_improvement * 100:.1f}%")
 
     def _generate_hybrid_learning_suggestions(self, graph, concepts):
         """生成混合模式专属的学习建议"""

@@ -1,12 +1,31 @@
 import argparse
 import random
 from typing import Dict, List
+
+# 直接导入，避免通过 __init__.py
 from core.data_loader import CognitiveGraphDataset
-from trainers.train import CognitiveTrainer
+from trainers.train import CognitiveTrainer, main as train_main
 from trainers.AI_enhanced_trainer import AIEnhancedCognitiveTrainer
 from trainers.branch_enhanced_trainer import BranchEnhancedCognitiveTrainer
-from utils.data_saver import CognitiveDataSaver
 from trainers.hybrid_trainer import HybridCognitiveTrainer
+from utils.data_saver import CognitiveDataSaver
+
+# 直接从配置子模块导入
+from config.concept_definitions import CORE_CONCEPT_DEFINITIONS, CONCEPT_DOMAINS
+from config.semantic_config import SEMANTIC_CONFIG
+
+def get_semantic_mode_choice() -> str:
+    """获取语义模式选择"""
+    print("\n请选择语义模式:")
+    print("1. 英文语义 (基于英文元结构)")
+    print("2. 中文语义 (基于中文元概念和文化语义)")
+    print("3. 混合模式 (中英文结合)")
+    print("4. 自适应模式 (根据概念特性自动选择,伪，实际上为固定)")
+
+    mode_choice = input("请输入选择 (1-4, 默认2): ").strip()
+    mode_map = {'1': 'english', '2': 'chinese', '3': 'hybrid', '4': 'adaptive'}
+    return mode_map.get(mode_choice, 'chinese')
+
 
 def get_concept_set(concept_type: str = 'enhanced') -> List[str]:
     """获取概念集"""
@@ -51,20 +70,31 @@ def get_concept_set(concept_type: str = 'enhanced') -> List[str]:
 
 def generate_random_learning_profile() -> Dict:
     """生成随机学习风格档案"""
+    # return {
+    #     'focus_strength': random.uniform(0.3, 0.9),
+    #     'exploration_tendency': random.uniform(0.3, 0.9),
+    #     'memory_persistence': random.uniform(0.3, 0.9),
+    #     'abstraction_ability': random.uniform(0.3, 0.9),
+    #     'cross_domain_facility': random.uniform(0.3, 0.9)
+    # }
+    # 测试
     return {
-        'focus_strength': random.uniform(0.3, 0.9),
-        'exploration_tendency': random.uniform(0.3, 0.9),
-        'memory_persistence': random.uniform(0.3, 0.9),
-        'abstraction_ability': random.uniform(0.3, 0.9),
-        'cross_domain_facility': random.uniform(0.3, 0.9)
+        'focus_strength': 0.99,
+        'exploration_tendency': 0.99,
+        'memory_persistence': 0.99,
+        'abstraction_ability': 0.99,
+        'cross_domain_facility': 0.99
     }
 
-
-def run_basic_training(concepts: List[str], iterations: int = 10000, save_results: bool = False):
+def run_basic_training(concepts: List[str], semantic_mode: str = 'chinese', iterations: int = 10000,
+                       save_results: bool = False):
     """运行基础训练模式"""
-    print("🚀 启动基础认知训练...")
+    print(f"🚀 启动基础认知训练 - 语义模式: {semantic_mode}...")
 
+    # 设置语义模式
     trainer = CognitiveTrainer()
+    trainer.dataset.set_semantic_mode(semantic_mode)
+
     trained_graph, improvement, migration_types = trainer.train(concepts, iterations=iterations)
     trainer.visualize_training(migration_types)
 
@@ -73,12 +103,16 @@ def run_basic_training(concepts: List[str], iterations: int = 10000, save_result
     print("开始深度分析训练结果...")
     print("=" * 50)
 
-    # 这里需要导入分析函数，确保这些函数在相应的模块中可用
     from trainers.train import analyze_compression_centers_optimized, analyze_migration_patterns_statistical, \
         generate_enhanced_learning_paths_optimized
 
     compression_ranking = analyze_compression_centers_optimized(trainer, trained_graph)
     migration_ranking = analyze_migration_patterns_statistical(trainer, migration_types)
+
+    # 如果是中文模式，添加中文语义分析
+    if semantic_mode == 'chinese':
+        analyze_chinese_semantic_patterns(trainer, trained_graph, concepts)
+
     generate_enhanced_learning_paths_optimized(trained_graph, compression_ranking, migration_ranking)
 
     if save_results:
@@ -96,12 +130,16 @@ def run_basic_training(concepts: List[str], iterations: int = 10000, save_result
     }
 
 
-def run_ai_training(concepts: List[str], learning_profile: Dict, iterations: int = 10000):
+def run_ai_training(concepts: List[str], learning_profile: Dict, semantic_mode: str = 'chinese',
+                    iterations: int = 10000):
     """运行AI优化训练模式"""
-    print("🚀 启动AI优化认知训练...")
+    print(f"🚀 启动AI优化认知训练 - 语义模式: {semantic_mode}...")
     print(f"学习风格档案: {learning_profile}")
 
     ai_trainer = AIEnhancedCognitiveTrainer(learning_profile)
+    # 设置语义模式
+    ai_trainer.dataset.set_semantic_mode(semantic_mode)
+
     results = ai_trainer.train_with_ai_optimization(concepts, iterations=iterations)
 
     # 生成个性化报告
@@ -110,12 +148,16 @@ def run_ai_training(concepts: List[str], learning_profile: Dict, iterations: int
     return results
 
 
-def run_branch_training(concepts: List[str], learning_profile: Dict, iterations: int = 12000):
+def run_branch_training(concepts: List[str], learning_profile: Dict, semantic_mode: str = 'chinese',
+                        iterations: int = 12000):
     """运行分支探索训练模式"""
-    print("🌳 启动分支探索认知训练...")
+    print(f"🌳 启动分支探索认知训练 - 语义模式: {semantic_mode}...")
     print(f"学习风格档案: {learning_profile}")
 
     branch_trainer = BranchEnhancedCognitiveTrainer(learning_profile)
+    # 设置语义模式
+    branch_trainer.dataset.set_semantic_mode(semantic_mode)
+
     results = branch_trainer.train_with_branch_exploration(concepts, iterations=iterations)
 
     # 生成分支分析报告
@@ -123,6 +165,64 @@ def run_branch_training(concepts: List[str], learning_profile: Dict, iterations:
 
     return results
 
+
+def run_hybrid_training(concepts: List[str], learning_profile: Dict, semantic_mode: str = 'chinese',
+                        iterations: int = 15000):
+    """运行混合训练模式"""
+    print(f"🔄 启动AI-分支混合训练 - 语义模式: {semantic_mode}...")
+    print(f"学习风格档案: {learning_profile}")
+
+    hybrid_trainer = HybridCognitiveTrainer(learning_profile)
+    # 设置语义模式
+    hybrid_trainer.dataset.set_semantic_mode(semantic_mode)
+
+    results = hybrid_trainer.train_hybrid(concepts, iterations=iterations)
+
+    return results
+
+
+def analyze_chinese_semantic_patterns(trainer, graph, concepts):
+    """分析中文语义模式"""
+    print("\n=== 中文语义模式分析 ===")
+
+    # 获取概念数据
+    concept_data = trainer.dataset.load_concepts(concepts)
+
+    semantic_analysis = {}
+    for concept, data in concept_data.items():
+        if 'meta_features' in data:
+            features = data['meta_features']
+            semantic_analysis[concept] = {
+                '抽象层次': features.get('abstraction_level', 0),
+                '语义关系密度': features.get('relation_density', 0),
+                '认知匹配度': features.get('cognitive_match', 0),
+                '教育相关性': features.get('education_relevance', 0)
+            }
+
+    # 按抽象层次排序
+    if semantic_analysis:
+        sorted_by_abstraction = sorted(
+            semantic_analysis.items(),
+            key=lambda x: x[1]['抽象层次'],
+            reverse=True
+        )
+
+        print("\n🎯 概念抽象层次排名:")
+        for concept, features in sorted_by_abstraction[:10]:
+            abstraction = features['抽象层次']
+            level_desc = "高度抽象" if abstraction > 0.7 else "中等抽象" if abstraction > 0.4 else "具体概念"
+            print(f"  {concept:12s}: {abstraction:.3f} ({level_desc})")
+
+        # 分析语义关系模式
+        high_relation_concepts = [
+            concept for concept, features in semantic_analysis.items()
+            if features.get('语义关系密度', 0) > 0.3
+        ]
+
+        if high_relation_concepts:
+            print(f"\n🔗 高语义关系密度概念: {', '.join(high_relation_concepts[:5])}")
+
+    return semantic_analysis
 
 def generate_ai_report(results: Dict, learning_profile: Dict):
     """生成AI优化报告"""
@@ -186,6 +286,9 @@ def interactive_mode():
     print("🧠 认知教育系统 - 交互式模式")
     print("=" * 50)
 
+    # 语义模式选择
+    semantic_mode = get_semantic_mode_choice()
+
     # 模式选择
     print("\n请选择训练模式:")
     print("1. 基础模式 (快速测试)")
@@ -239,7 +342,8 @@ def interactive_mode():
     # 显示配置摘要
     concepts = get_concept_set(concept_type)
     print(f"\n📋 训练配置摘要:")
-    print(f"  模式: {mode}")
+    print(f"  语义模式: {semantic_mode}")
+    print(f"  训练模式: {mode}")
     print(f"  概念集: {concept_type} ({len(concepts)}个概念)")
     print(f"  迭代次数: {iterations}")
     print(f"  保存结果: {'是' if save_results else '否'}")
@@ -258,31 +362,31 @@ def interactive_mode():
         print("\n" + "=" * 50)
         print("模式1: 基础认知训练")
         print("=" * 50)
-        basic_results = run_basic_training(concepts, iterations, save_results)
+        basic_results = run_basic_training(concepts, semantic_mode, iterations, save_results)
 
     if mode == 'ai' or mode == 'all':
         print("\n" + "=" * 50)
         print("模式2: AI优化训练")
         print("=" * 50)
-        ai_results = run_ai_training(concepts, learning_profile, iterations)
+        ai_results = run_ai_training(concepts, learning_profile, semantic_mode, iterations)
 
     if mode == 'branch' or mode == 'all':
         print("\n" + "=" * 50)
         print("模式3: 分支探索训练")
         print("=" * 50)
-        branch_results = run_branch_training(concepts, learning_profile, iterations)
+        branch_results = run_branch_training(concepts, learning_profile, semantic_mode, iterations)
 
     if mode == 'hybrid' or mode == 'all':
         print("\n" + "=" * 50)
         print("模式4: AI-分支混合训练")
         print("=" * 50)
-        hybrid_trainer = HybridCognitiveTrainer(learning_profile)
-        hybrid_results = hybrid_trainer.train_hybrid(concepts, iterations)
+        hybrid_results = run_hybrid_training(concepts, learning_profile, semantic_mode, iterations)
 
     print("\n🎉 所有训练完成！")
 
 
-def direct_run(mode: str = 'basic', concept_type: str = 'enhanced', iterations: int = 10000,
+def direct_run(mode: str = 'basic', concept_type: str = 'enhanced',
+               semantic_mode: str = 'chinese', iterations: int = 10000,
                save_results: bool = False):
     """直接运行模式 - 通过参数调用"""
     print("🧠 认知教育系统 - 直接运行模式")
@@ -292,7 +396,8 @@ def direct_run(mode: str = 'basic', concept_type: str = 'enhanced', iterations: 
     learning_profile = generate_random_learning_profile()
 
     print(f"📋 训练配置:")
-    print(f"  模式: {mode}")
+    print(f"  语义模式: {semantic_mode}")
+    print(f"  训练模式: {mode}")
     print(f"  概念集: {concept_type} ({len(concepts)}个概念)")
     print(f"  迭代次数: {iterations}")
     print(f"  保存结果: {'是' if save_results else '否'}")
@@ -304,27 +409,25 @@ def direct_run(mode: str = 'basic', concept_type: str = 'enhanced', iterations: 
         print("\n" + "=" * 50)
         print("模式1: 基础认知训练")
         print("=" * 50)
-        results['basic'] = run_basic_training(concepts, iterations, save_results)
+        results['basic'] = run_basic_training(concepts, semantic_mode, iterations, save_results)
 
     if mode == 'ai' or mode == 'all':
         print("\n" + "=" * 50)
         print("模式2: AI优化训练")
         print("=" * 50)
-        results['ai'] = run_ai_training(concepts, learning_profile, iterations)
+        results['ai'] = run_ai_training(concepts, learning_profile, semantic_mode, iterations)
 
     if mode == 'branch' or mode == 'all':
         print("\n" + "=" * 50)
         print("模式3: 分支探索训练")
         print("=" * 50)
-        results['branch'] = run_branch_training(concepts, learning_profile, iterations)
+        results['branch'] = run_branch_training(concepts, learning_profile, semantic_mode, iterations)
 
     if mode == 'hybrid' or mode == 'all':
         print("\n" + "=" * 50)
         print("模式4: AI-分支混合训练")
         print("=" * 50)
-        hybrid_trainer = HybridCognitiveTrainer(learning_profile)
-        hybrid_results = hybrid_trainer.train_hybrid(concepts, iterations)
-        results['hybrid'] = hybrid_results
+        results['hybrid'] = run_hybrid_training(concepts, learning_profile, semantic_mode, iterations)
 
     print("\n🎉 所有训练完成！")
     return results
@@ -352,28 +455,31 @@ def main():
 
 
 # 直接运行示例函数
-def quick_test():
+# 更新快速测试函数，支持语义模式
+def quick_test(semantic_mode='chinese'):
     """快速测试函数 - 在PyCharm中直接点击运行"""
-    return direct_run(mode='basic', concept_type='small', iterations=3000, save_results=False)
+    return direct_run(mode='basic', concept_type='small',
+                     semantic_mode=semantic_mode, iterations=3000, save_results=False)
 
-
-def full_ai_training():
+def full_ai_training(semantic_mode='chinese'):
     """完整的AI优化训练 - 在PyCharm中直接点击运行"""
-    return direct_run(mode='ai', concept_type='enhanced', iterations=15000, save_results=True)
+    return direct_run(mode='ai', concept_type='enhanced',
+                     semantic_mode=semantic_mode, iterations=15000, save_results=True)
 
-
-def complete_comparison():
+def complete_comparison(semantic_mode='chinese'):
     """完整对比测试 - 在PyCharm中直接点击运行"""
-    return direct_run(mode='all', concept_type='enhanced', iterations=8000, save_results=True)
+    return direct_run(mode='all', concept_type='enhanced',
+                     semantic_mode=semantic_mode, iterations=8000, save_results=True)
 
-# 添加新的快速测试函数
-def hybrid_quick_test():
+def hybrid_quick_test(semantic_mode='chinese'):
     """混合模式快速测试"""
-    return direct_run(mode='hybrid', concept_type='small', iterations=5000, save_results=False)
+    return direct_run(mode='hybrid', concept_type='small',
+                     semantic_mode=semantic_mode, iterations=5000, save_results=False)
 
-def full_hybrid_training():
+def full_hybrid_training(semantic_mode='chinese'):
     """完整混合训练"""
-    return direct_run(mode='hybrid', concept_type='enhanced', iterations=15000, save_results=True)
+    return direct_run(mode='hybrid', concept_type='enhanced',
+                     semantic_mode=semantic_mode, iterations=15000, save_results=True)
 
 if __name__ == "__main__":
     # 在PyCharm中，你可以:

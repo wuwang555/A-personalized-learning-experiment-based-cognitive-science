@@ -1,35 +1,4 @@
-import jieba
-import matplotlib.pyplot as plt
-
-# 解决中文显示问题
-plt.rcParams['font.sans-serif'] = ['SimHei']
-plt.rcParams['axes.unicode_minus'] = False
-
-# 初始化jieba
-jieba.initialize()
-
-# ========== 基础认知参数 ==========
-BASE_PARAMETERS = {
-    'forgetting_rate': 0.002,
-    'base_learning_rate': 0.85,
-    'hard_traversal_bias': 0.0,
-    'soft_traversal_bias': 0.0,
-    'compression_bias': 0.0,
-    'migration_bias': 0.0,
-    'learning_rate_variation': 0.1
-}
-
-VARIATION_RANGES = {
-    'forgetting_rate': 0.3,
-    'base_learning_rate': 0.1,
-    'hard_traversal_bias': (-0.1, 0.1),
-    'soft_traversal_bias': (-0.1, 0.1),
-    'compression_bias': (-0.03, 0.03),
-    'migration_bias': (-0.05, 0.05),
-    'learning_rate_variation': (0.05, 0.15)
-}
-
-# ========== 核心概念定义 - 多重解释扩展版本 ==========
+# ========== 核心概念定义 ==========
 CORE_CONCEPT_DEFINITIONS = {
     # 物理学概念
     "牛顿定律": "物体运动的基本定律，描述了力与运动的关系；包括惯性定律、加速度定律和作用与反作用定律；是经典力学的基础，适用于宏观低速运动场景。",
@@ -164,7 +133,7 @@ CORE_CONCEPT_DEFINITIONS = {
     "临界点": "系统状态发生质变的关键参数值；微小变化导致重大后果的转折点；相变理论和复杂系统研究中的重要概念。"
 }
 
-# ========== 领域划分配置 - 扩展版本 ==========
+# ========== 领域划分配置 ==========
 CONCEPT_DOMAINS = {
     "math": ["微积分", "几何学", "线性代数", "概率论", "统计学", "代数", "离散数学",
              "算术", "拓扑学", "微分几何", "数学分析", "组合数学"],
@@ -183,123 +152,3 @@ CONCEPT_DOMAINS = {
     "economics": ["博弈论", "行为经济学"]
 }
 
-# ========== 元结构映射配置 - 优化版本 ==========
-META_STRUCTURE_MAP = {
-    "信息": ["数据", "知识", "信号", "消息", "情报", "记忆"],
-    "几何": ["结构", "形状", "关系", "形式", "布局", "拓扑", "对称"],
-    "运动": ["遍历", "变化", "过程", "流动", "迁移", "转换", "迭代"],
-    "方法": ["算法", "策略", "技术", "途径", "手段", "方法论", "优化"],
-    "历史": ["迭代", "回归", "演化", "发展", "进程", "时间", "学习"],
-    "能量": ["能耗", "功率", "动力", "资源", "消耗", "负荷"],
-    "抽象": ["概念", "思想", "理论", "原理", "范式", "元认知"],
-    "系统": ["网络", "集合", "整体", "组织", "架构", "神经网络"],
-    "认知": ["注意力", "记忆", "理解", "推理", "决策", "心理理论"],
-    "生命": ["神经元", "突触", "可塑性", "适应", "进化"]
-}
-
-# ========== 认知状态配置 - 基于实证优化 ==========
-STATE_TRANSITION_MATRIX = {
-    "FOCUSED": {
-        "EXPLORATORY": 0.35,  # 略微提高探索概率
-        "FATIGUED": 0.08,     # 降低疲劳概率
-        "INSPIRED": 0.22,     # 保持灵感概率
-        "FOCUSED": 0.35       # 调整专注概率
-    },
-    "EXPLORATORY": {
-        "FOCUSED": 0.35,      # 提高转向专注概率
-        "FATIGUED": 0.15,     # 降低疲劳概率
-        "INSPIRED": 0.25,     # 提高灵感概率
-        "EXPLORATORY": 0.25   # 调整探索概率
-    },
-    "FATIGUED": {
-        "FOCUSED": 0.35,      # 提高恢复专注概率
-        "EXPLORATORY": 0.35,  # 提高探索概率
-        "INSPIRED": 0.15,     # 适度灵感概率
-        "FATIGUED": 0.15      # 降低持续疲劳概率
-    },
-    "INSPIRED": {
-        "FOCUSED": 0.45,      # 灵感后更易进入专注
-        "EXPLORATORY": 0.25,  # 保持探索概率
-        "FATIGUED": 0.05,     # 大幅降低疲劳概率
-        "INSPIRED": 0.25      # 调整持续灵感概率
-    }
-}
-
-STATE_ENERGY_RANGES = {
-    "FOCUSED": (1.6, 2.4),    # 微调范围
-    "EXPLORATORY": (1.1, 1.7),
-    "FATIGUED": (0.9, 1.3),   # 提高最低能耗
-    "INSPIRED": (2.2, 3.2)    # 扩展灵感能耗范围
-}
-
-# ========== 网络构建参数 - 基于结果优化 ==========
-NETWORK_CONFIG = {
-    'similarity_threshold': 0.08,      # 降低阈值以建立更多连接
-    'max_expansion_depth': 4,          # 增加扩展深度
-    'max_path_length': 5,              # 增加路径长度
-    'max_paths_to_find': 15,           # 增加路径数量
-    'min_semantic_similarity': 0.05    # 新增：最小语义相似度
-}
-
-# ========== 能耗优化参数 - 基于实证调整 ==========
-ENERGY_CONFIG = {
-    'hard_traversal_energy_ratio': 0.65,    # 提高硬遍历能耗比例
-    'soft_traversal_energy_ratio': 0.35,    # 降低软遍历能耗比例
-    'energy_optimization_threshold': 0.25,  # 降低优化阈值
-    'min_energy_threshold': 0.08,           # 降低最小能耗阈值
-    'max_energy_threshold': 2.2,            # 提高最大能耗阈值
-    'migration_quality_weight': 0.7,        # 新增：迁移质量权重
-    'compression_maturity_threshold': 2500  # 新增：压缩成熟度阈值
-}
-
-# ========== 关键词提取配置 - 优化版本 ==========
-KEYWORD_CONFIG = {
-    'top_k': 12,                           # 增加关键词数量
-    'stop_words': {
-        '的', '是', '在', '和', '与', '或', '等', '这个', '那个', '一种',
-        '研究', '包括', '通过', '给定', '任何', '两个', '某种', '一个',
-        '各种', '不同', '重要', '主要', '基本', '具有', '进行'  # 新增停用词
-    },
-    'min_word_length': 1,
-    'domain_specific_boost': {             # 新增：领域特定词权重
-        '认知': 1.5, '记忆': 1.3, '学习': 1.3,
-        '神经': 1.4, '智能': 1.4, '网络': 1.2
-    }
-}
-
-# ========== 实验参数 - 优化版本 ==========
-EXPERIMENT_CONFIG = {
-    'default_iterations': 12000,           # 增加迭代次数
-    'log_interval': 400,                   # 调整日志间隔
-    'state_update_interval': 80,           # 增加状态更新频率
-    'compression_activation_iteration': 3000,  # 新增：压缩激活迭代
-    'migration_quality_threshold': 0.15    # 新增：迁移质量阈值
-}
-
-# ========== 跨领域连接偏好配置 ==========
-CROSS_DOMAIN_PREFERENCES = {
-    'physics_to_ai': 0.6,          # 物理到AI的连接偏好
-    'math_to_cognitive': 0.7,      # 数学到认知科学的偏好
-    'principles_to_all': 0.8,      # 原理到所有领域的偏好
-    'ai_to_neuroscience': 0.65,    # AI到神经科学的偏好
-    'philosophy_to_cognitive': 0.75 # 哲学到认知科学的偏好
-}
-# 建议的新阈值配置
-EMERGENCE_THRESHOLDS = {
-    # 概念压缩 - 提高阈值减少噪声
-    'compression_synergy': 0.65,  # 从0.55提高到0.65
-    'min_cluster_size': 3,  # 从2提高到3
-    'max_cluster_size': 'dynamic',  # 改为动态大小
-    'cluster_cohesion': 0.6,  # 新增内聚性阈值
-
-    # 原理迁移 - 降低阈值增加检测
-    'migration_efficiency': 0.15,  # 从0.25降低到0.15
-    'innovation_significance': 0.1,  # 降低创新显著性阈值
-    'min_path_length': 3,  # 最小路径长度
-    'max_path_length': 6,  # 最大路径长度
-
-    # 置信度阈值
-    'high_confidence_threshold': 0.7,
-    'medium_confidence_threshold': 0.5,
-    'low_confidence_threshold': 0.3
-}
