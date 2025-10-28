@@ -1,282 +1,705 @@
 import pandas as pd
 import numpy as np
 import json
-from typing import Dict, List, Any
+from typing import Dict, List, Any, Tuple
 import os
 from datetime import datetime
-
-
+from advisors.learning_advisor import LearningAdvisor
+from advisors.efficiency_advisor import EfficiencyAdvisor
 class CognitiveDataSaver:
-    """认知数据保存器 - 优雅的存储方案"""
+    """增强的认知数据保存器 - 支持多模式多语义保存"""
 
     def __init__(self, output_dir="cognitive_results"):
         self.output_dir = output_dir
         os.makedirs(output_dir, exist_ok=True)
         self.timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        self.current_mode = "basic"
+        self.semantic_mode = "chinese"
+
+        # 配置默认值
+        self.saving_config = {
+            'save_compression_events': True,
+            'save_energy_history': True,
+            'save_network_state': True,
+            'learning_suggestions_level': 'detailed',
+            'include_practice_exercises': True,
+            'include_time_estimates': True,
+            'time_mapping': {'iterations_per_minute': 50, 'base_study_time': 120},
+            'compression_ranking_count': 20,
+            'migration_ranking_count': 15,
+            'strong_connections_count': 6,
+            'learning_plan_weeks': 6
+        }
+
+        self.learning_templates = {}
+
+        # 新增：Advisor 实例
+        self.learning_advisor = None
+        self.efficiency_advisor = None
+
+    def set_advisors(self, learning_advisor, efficiency_advisor):
+        """设置 Advisor 实例"""
+        self.learning_advisor = learning_advisor
+        self.efficiency_advisor = efficiency_advisor
+        print("✅ Advisor 实例已设置")
+
+    def set_saving_config(self, config: dict):
+        """设置保存配置"""
+        self.saving_config.update(config)
+
+    def set_learning_templates(self, templates: dict):
+        """设置学习模板"""
+        self.learning_templates = templates
+
+    def calculate_study_time(self, iterations: int, concept_rank: int, total_concepts: int) -> Dict[str, Any]:
+        """计算学习时间 - 基于迭代次数映射"""
+        time_config = self.saving_config.get('time_mapping', {})
+        iterations_per_minute = time_config.get('iterations_per_minute', 50)
+        base_time = time_config.get('base_study_time', 120)
+        max_time = time_config.get('max_study_time', 300)
+        session_length = time_config.get('session_length', 25)
+
+        # 基于迭代次数计算总学习时间
+        total_minutes = min(max_time, base_time + (iterations / iterations_per_minute))
+
+        # 基于概念排名分配时间
+        if concept_rank == 0:
+            time_percentage = 0.25  # 第一个概念占25%时间
+        elif concept_rank < 3:
+            time_percentage = 0.15  # 前三个各占15%
+        elif concept_rank < 6:
+            time_percentage = 0.08  # 4-6名各占8%
+        else:
+            time_percentage = 0.04  # 其余各占4%
+
+        concept_minutes = total_minutes * time_percentage
+        sessions = max(1, round(concept_minutes / session_length))
+
+        return {
+            'total_study_minutes': round(total_minutes),
+            'concept_study_minutes': round(concept_minutes),
+            'recommended_sessions': sessions,
+            'session_length': session_length,
+            'total_study_hours': round(total_minutes / 60, 1)
+        }
+
+    def set_mode_info(self, training_mode: str, semantic_mode: str):
+        """设置训练模式和语义模式"""
+        self.current_mode = training_mode
+        self.semantic_mode = semantic_mode
 
     def save_comprehensive_results(self, trainer, graph, concept_list,
-                                   compression_ranking, migration_ranking):
-        """保存综合结果"""
-        base_filename = f"cognitive_analysis_{self.timestamp}"
+                                   compression_ranking, migration_ranking,
+                                   learning_profile=None, optimization_log=None,
+                                   branch_data=None, hybrid_data=None):
+        """保存综合结果 - 支持所有模式"""
 
-        # 1. 保存原始压缩事件表
-        self._save_compression_events(trainer, base_filename)
+        # 生成模式特定的文件名
+        mode_prefix = f"{self.semantic_mode}_{self.current_mode}"
+        base_filename = f"{mode_prefix}_analysis_{self.timestamp}"
 
-        # 2. 保存压缩共现矩阵
-        self._save_compression_matrix(trainer, concept_list, base_filename)
+        print(f"💾 保存 {self.semantic_mode}语义-{self.current_mode}模式 分析结果...")
 
-        # 3. 保存迁移类型表
-        self._save_migration_types(trainer, base_filename)
+        # 1. 保存基础数据表
+        self._save_basic_data(trainer, graph, concept_list, base_filename)
 
-        # 4. 保存网络状态矩阵
-        self._save_network_state(graph, concept_list, base_filename)
+        # 2. 模式特定的保存
+        if self.current_mode == "basic":
+            self._save_basic_mode_results(trainer, compression_ranking, migration_ranking, base_filename)
+        elif self.current_mode == "ai":
+            self._save_ai_mode_results(trainer, optimization_log, learning_profile, base_filename)
+        elif self.current_mode == "branch":
+            self._save_branch_mode_results(trainer, branch_data, base_filename)  # 添加branch_data参数
+        elif self.current_mode == "hybrid":
+            self._save_hybrid_mode_results(trainer, hybrid_data, base_filename)  # 添加hybrid_data参数
 
-        # 5. 保存学习路径建议
-        self._save_learning_paths(compression_ranking, migration_ranking, base_filename)
+        # 3. 保存学习建议（所有模式都需要）
+        self._save_detailed_learning_suggestions(
+            trainer, graph, compression_ranking, migration_ranking, base_filename
+        )
 
-        print(f"✅ 数据已保存到目录: {self.output_dir}")
-        print(f"📁 文件名前缀: {base_filename}")
+        # 4. 保存配置文件
+        self._save_config_summary(learning_profile, base_filename)
 
-    def _save_compression_events(self, trainer, base_filename):
-        """保存原始压缩事件表"""
+        print(f"✅ {self.current_mode.upper()}模式数据已保存到: {self.output_dir}")
+        print(f"📁 文件名: {base_filename}_*.xlsx")
+
+    def _save_basic_data(self, trainer, graph, concept_list, base_filename):
+        """保存基础数据表"""
+        # 压缩事件表
         compression_data = []
-
         for event in trainer.compression_history:
             if isinstance(event, dict) and 'center' in event:
                 compression_data.append({
-                    'timestamp': datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                    'iteration': event.get('iteration', 0),
-                    'center_concept': event['center'],
-                    'related_concepts': ', '.join(event.get('related_nodes', [])),
-                    'compression_strength': event.get('compression_strength', 0),
-                    'cohesion': event.get('cohesion', 0),
-                    'energy_sync': event.get('energy_sync', 0),
-                    'compression_score': event.get('compression_score', 0),
-                    'cluster_type': event.get('cluster_type', 'unknown'),
-                    'global_energy': event.get('global_energy', 0)
+                    '迭代次数': event.get('iteration', 0),
+                    '中心概念': event['center'],
+                    '关联概念': ', '.join(event.get('related_nodes', [])),
+                    '压缩强度': round(event.get('compression_strength', 0), 3),
+                    '内聚性': round(event.get('cohesion', 0), 3),
+                    '压缩得分': round(event.get('compression_score', 0), 3),
+                    '集群类型': event.get('cluster_type', 'unknown'),
+                    '全局能耗': round(event.get('global_energy', 0), 3)
                 })
 
         if compression_data:
             df = pd.DataFrame(compression_data)
             filename = f"{self.output_dir}/{base_filename}_compression_events.xlsx"
             df.to_excel(filename, index=False, sheet_name='压缩事件明细')
-            print(f"📊 压缩事件表: {len(compression_data)} 条记录")
 
-    def _save_compression_matrix(self, trainer, concept_list, base_filename):
-        """保存压缩共现矩阵 - 优雅的矩阵形式"""
-        # 初始化44x44矩阵
-        n_concepts = len(concept_list)
-        compression_matrix = np.zeros((n_concepts, n_concepts))
-        concept_to_index = {concept: i for i, concept in enumerate(concept_list)}
+        # 能耗历史
+        if hasattr(trainer, 'energy_history') and trainer.energy_history:
+            energy_data = []
+            for i, energy in enumerate(trainer.energy_history):
+                if i % 100 == 0:  # 每100次迭代保存一次，减少数据量
+                    energy_data.append({
+                        '迭代次数': i,
+                        '平均认知能耗': round(energy, 3),
+                        '改善百分比': round((trainer.energy_history[0] - energy) / trainer.energy_history[0] * 100, 1)
+                    })
 
-        # 统计共现次数
-        for event in trainer.compression_history:
-            if isinstance(event, dict) and 'center' in event:
-                center = event['center']
-                related_nodes = event.get('related_nodes', [])
+            df_energy = pd.DataFrame(energy_data)
+            filename = f"{self.output_dir}/{base_filename}_energy_history.xlsx"
+            df_energy.to_excel(filename, index=False, sheet_name='能耗历史')
 
-                if center in concept_to_index:
-                    center_idx = concept_to_index[center]
-                    # 自身压缩次数（对角线）
-                    compression_matrix[center_idx][center_idx] += 1
+    def _save_basic_mode_results(self, trainer, compression_ranking, migration_ranking, base_filename):
+        """保存基础模式特定结果"""
+        filename = f"{self.output_dir}/{base_filename}_basic_analysis.xlsx"
 
-                    # 与其他概念的共现次数
-                    for related in related_nodes:
-                        if related in concept_to_index:
-                            related_idx = concept_to_index[related]
-                            compression_matrix[center_idx][related_idx] += 1
-                            compression_matrix[related_idx][center_idx] += 1
-
-        # 创建DataFrame
-        df_matrix = pd.DataFrame(
-            compression_matrix,
-            index=concept_list,
-            columns=concept_list
-        )
-
-        # 保存矩阵
-        filename = f"{self.output_dir}/{base_filename}_compression_matrix.xlsx"
         with pd.ExcelWriter(filename, engine='openpyxl') as writer:
-            df_matrix.to_excel(writer, sheet_name='压缩共现矩阵')
-
-            # 添加统计信息sheet
-            stats_data = []
-            for i, concept in enumerate(concept_list):
-                total_compressions = compression_matrix[i][i]  # 对角线值
-                strong_connections = np.sum(compression_matrix[i] > 0) - 1  # 排除自身
-
-                stats_data.append({
-                    '概念': concept,
-                    '总压缩次数': total_compressions,
-                    '强关联概念数': strong_connections,
-                    '平均共现强度': np.mean(compression_matrix[i][compression_matrix[i] > 0]) if np.any(
-                        compression_matrix[i] > 0) else 0
+            # 压缩中心排名
+            compression_data = []
+            for i, (concept, score, count, cohesion, diversity, type_diversity, strength) in enumerate(
+                    compression_ranking[::]):
+                compression_data.append({
+                    '排名': i + 1,
+                    '核心概念': concept,
+                    '综合得分': round(score, 1),
+                    '压缩次数': count,
+                    '内聚性': round(cohesion, 3),
+                    '压缩强度': round(strength, 3),
+                    '关联多样性': round(diversity, 2)
                 })
 
-            pd.DataFrame(stats_data).to_excel(writer, sheet_name='压缩统计', index=False)
+            if compression_data:
+                pd.DataFrame(compression_data).to_excel(writer, sheet_name='压缩中心排名', index=False)
 
-        print(f"🔢 压缩矩阵: {n_concepts}x{n_concepts} 概念矩阵")
-
-    def _save_migration_types(self, trainer, base_filename):
-        """保存迁移类型表 - 基于统计模式"""
-        migration_data = []
-
-        if hasattr(trainer, 'migration_types'):
-            for key, data in trainer.migration_types.items():
-                if data['count'] >= 1:  # 只保存出现过的迁移
-                    avg_efficiency = data['total_efficiency'] / data['count']
-                    avg_domain_span = data['total_domain_span'] / data['count']
-                    avg_quality = data['total_principle_quality'] / data['count']
-
+            # 迁移模式排名
+            if migration_ranking:
+                migration_data = []
+                for i, (principle, score, freq, efficiency, domain_span, duration) in enumerate(migration_ranking[::]):
                     migration_data.append({
-                        'principle_node': data['principle_node'],
-                        'from_node': data['from_node'],
-                        'to_node': data['to_node'],
-                        'occurrence_count': data['count'],
-                        'avg_efficiency': avg_efficiency,
-                        'avg_domain_span': avg_domain_span,
-                        'avg_principle_quality': avg_quality,
-                        'first_detection': data['first_detection'],
-                        'last_detection': data['last_detection'],
-                        'duration_iterations': data['last_detection'] - data['first_detection'],
-                        'sample_path': ' → '.join(data.get('sample_path', [])),
-                        'stability_score': self._calculate_stability_score(data)
+                        '排名': i + 1,
+                        '原理节点': principle,
+                        '综合得分': round(score, 1),
+                        '出现频次': freq,
+                        '迁移效率': round(efficiency, 3),
+                        '领域跨度': round(domain_span, 1),
+                        '持续时间': duration
                     })
+                pd.DataFrame(migration_data).to_excel(writer, sheet_name='迁移模式排名', index=False)
 
-        if migration_data:
-            df = pd.DataFrame(migration_data)
-            filename = f"{self.output_dir}/{base_filename}_migration_types.xlsx"
-
-            with pd.ExcelWriter(filename, engine='openpyxl') as writer:
-                # 主要数据表
-                df.to_excel(writer, sheet_name='迁移类型统计', index=False)
-
-                # 迁移质量分析表
-                quality_analysis = []
-                for migration in migration_data:
-                    quality_indicators = []
-                    if migration['occurrence_count'] >= 5:
-                        quality_indicators.append("高频")
-                    if migration['avg_efficiency'] > 0.6:
-                        quality_indicators.append("高效")
-                    if migration['avg_domain_span'] > 2.0:
-                        quality_indicators.append("宽跨度")
-                    if migration['duration_iterations'] > 1000:
-                        quality_indicators.append("持续")
-
-                    quality_analysis.append({
-                        '迁移模式': f"{migration['principle_node']} → {migration['to_node']}",
-                        '综合质量': ', '.join(quality_indicators) if quality_indicators else '标准',
-                        '教学价值评分': self._calculate_teaching_value(migration)
-                    })
-
-                pd.DataFrame(quality_analysis).to_excel(writer, sheet_name='迁移质量分析', index=False)
-
-            print(f"🌉 迁移类型表: {len(migration_data)} 种迁移模式")
-
-    def _save_network_state(self, graph, concept_list, base_filename):
-        """保存网络状态矩阵 - 认知能耗关系"""
-        n_concepts = len(concept_list)
-        energy_matrix = np.full((n_concepts, n_concepts), np.nan)  # 用NaN表示无连接
-        concept_to_index = {concept: i for i, concept in enumerate(concept_list)}
-
-        # 填充能耗矩阵
-        for i, concept1 in enumerate(concept_list):
-            for j, concept2 in enumerate(concept_list):
-                if i == j:
-                    energy_matrix[i][j] = 0  # 自身连接能耗为0
-                elif graph.has_edge(concept1, concept2):
-                    energy_matrix[i][j] = graph[concept1][concept2]['weight']
-
-        # 创建DataFrame
-        df_energy = pd.DataFrame(
-            energy_matrix,
-            index=concept_list,
-            columns=concept_list
-        )
-
-        filename = f"{self.output_dir}/{base_filename}_network_energy.xlsx"
+    def _save_ai_mode_results(self, trainer, optimization_log, learning_profile, base_filename):
+        """保存AI模式特定结果"""
+        filename = f"{self.output_dir}/{base_filename}_ai_optimization.xlsx"
 
         with pd.ExcelWriter(filename, engine='openpyxl') as writer:
-            df_energy.to_excel(writer, sheet_name='认知能耗矩阵')
+            # 学习风格分析
+            if learning_profile:
+                profile_data = []
+                for key, value in learning_profile.items():
+                    profile_data.append({
+                        '学习特征': self._get_learning_trait_name(key),
+                        '强度值': round(value, 3),
+                        '描述': self._get_learning_trait_description(key, value)
+                    })
+                pd.DataFrame(profile_data).to_excel(writer, sheet_name='学习风格分析', index=False)
 
-            # 添加连接强度分析
-            connection_stats = []
-            for concept in concept_list:
-                if concept in concept_to_index:
-                    idx = concept_to_index[concept]
-                    connections = energy_matrix[idx]
-                    valid_connections = connections[~np.isnan(connections)]
+            # 参数优化历史
+            if optimization_log:
+                optimization_data = []
+                for log in optimization_log:
+                    iteration = log.get('iteration', 0)
+                    old_params = log.get('old_parameters', {})
+                    new_params = log.get('new_parameters', {})
 
-                    if len(valid_connections) > 0:
-                        connection_stats.append({
-                            '概念': concept,
-                            '连接数量': len(valid_connections),
-                            '平均认知能耗': np.mean(valid_connections),
-                            '最强连接能耗': np.min(valid_connections),
-                            '最弱连接能耗': np.max(valid_connections),
-                            '连接稳定性': np.std(valid_connections)
-                        })
+                    for param in ['learning_rate', 'forgetting_rate', 'cognitive_temperature', 'exploration_ratio']:
+                        if param in old_params and param in new_params:
+                            old_val = old_params[param]
+                            new_val = new_params[param]
+                            change_pct = (new_val - old_val) / old_val * 100 if old_val != 0 else 0
 
-            pd.DataFrame(connection_stats).to_excel(writer, sheet_name='连接统计', index=False)
+                            optimization_data.append({
+                                '迭代节点': iteration,
+                                '参数名称': self._get_parameter_name(param),
+                                '调整前': round(old_val, 4),
+                                '调整后': round(new_val, 4),
+                                '变化幅度': f"{change_pct:+.1f}%",
+                                '调整原因': ', '.join(log.get('reasoning', ['系统自动优化']))
+                            })
 
-        print(f"🕸️  网络状态矩阵: {n_concepts}x{n_concepts} 能耗矩阵")
+                if optimization_data:
+                    pd.DataFrame(optimization_data).to_excel(writer, sheet_name='参数优化历史', index=False)
 
-    def _save_learning_paths(self, compression_ranking, migration_ranking, base_filename):
-        """保存学习路径建议"""
-        learning_data = []
+    def _save_branch_mode_results(self, trainer, base_filename):
+        """保存分支模式特定结果"""
+        if not hasattr(trainer, 'branch_optimizer'):
+            return
 
-        # 核心知识集群
-        for i, (concept, score, count, cohesion, diversity, type_diversity, strength) in enumerate(
-                compression_ranking[:15]):
-            learning_data.append({
-                '类型': '核心知识集群',
-                '排名': i + 1,
-                '概念': concept,
-                '压缩质量得分': score,
-                '出现次数': count,
-                '内聚性': cohesion,
-                '压缩强度': strength,
-                '教学优先级': '高' if i < 5 else '中' if i < 10 else '低'
+        filename = f"{self.output_dir}/{base_filename}_branch_exploration.xlsx"
+        branch_optimizer = trainer.branch_optimizer
+
+        with pd.ExcelWriter(filename, engine='openpyxl') as writer:
+            # 分支表现分析
+            branch_data = []
+            for branch_id, branch in branch_optimizer.branches.items():
+                fitness = branch.calculate_fitness(branch_optimizer.iteration_count)
+
+                branch_data.append({
+                    '分支ID': branch_id,
+                    '探索方向': branch.exploration_direction,
+                    '适应度得分': round(fitness, 3),
+                    '创建迭代': branch.creation_iteration,
+                    '性能记录数': len(branch.performance_history),
+                    '分支深度': branch.branch_depth,
+                    '当前状态': '活跃' if branch_id == branch_optimizer.active_branch_id else '候选'
+                })
+
+            if branch_data:
+                pd.DataFrame(branch_data).to_excel(writer, sheet_name='分支表现分析', index=False)
+
+            # 分支切换记录
+            if hasattr(trainer, 'branch_switch_log') and trainer.branch_switch_log:
+                switch_data = []
+                for switch in trainer.branch_switch_log:
+                    switch_data.append({
+                        '切换迭代': switch.get('iteration', 0),
+                        '从分支': switch.get('from_branch', ''),
+                        '到分支': switch.get('to_branch', ''),
+                        '切换原因': switch.get('reason', '')
+                    })
+                pd.DataFrame(switch_data).to_excel(writer, sheet_name='分支切换记录', index=False)
+
+    def _save_hybrid_mode_results(self, trainer, base_filename):
+        """保存混合模式特定结果"""
+        filename = f"{self.output_dir}/{base_filename}_hybrid_analysis.xlsx"
+
+        with pd.ExcelWriter(filename, engine='openpyxl') as writer:
+            # 模式切换分析
+            if hasattr(trainer, 'mode_switch_log') and trainer.mode_switch_log:
+                switch_data = []
+                for switch in trainer.mode_switch_log:
+                    switch_data.append({
+                        '切换迭代': switch.get('iteration', 0),
+                        '从模式': switch.get('from_mode', '').upper(),
+                        '到模式': switch.get('to_mode', '').upper(),
+                        '切换原因': switch.get('reason', ''),
+                        '当前能耗': round(switch.get('energy', 0), 3)
+                    })
+                pd.DataFrame(switch_data).to_excel(writer, sheet_name='模式切换记录', index=False)
+
+            # 各模式贡献分析
+            if hasattr(trainer, 'compression_history') and trainer.compression_history:
+                ai_compressions = [c for c in trainer.compression_history if c.get('active_mode') == 'ai']
+                branch_compressions = [c for c in trainer.compression_history if c.get('active_mode') == 'branch']
+
+                contribution_data = [{
+                    '模式': 'AI优化',
+                    '压缩事件数': len(ai_compressions),
+                    '迁移事件数': len(
+                        [m for m in getattr(trainer, 'migration_history', []) if m.get('active_mode') == 'ai'])
+                }, {
+                    '模式': '分支探索',
+                    '压缩事件数': len(branch_compressions),
+                    '迁移事件数': len(
+                        [m for m in getattr(trainer, 'migration_history', []) if m.get('active_mode') == 'branch'])
+                }]
+
+                pd.DataFrame(contribution_data).to_excel(writer, sheet_name='模式贡献分析', index=False)
+
+    def _save_detailed_learning_suggestions(self, trainer, graph, compression_ranking, migration_ranking,
+                                            base_filename):
+        """增强的学习建议生成 - 支持配置化详细程度"""
+        level = self.saving_config.get('learning_suggestions_level', 'detailed')
+        include_practice = self.saving_config.get('include_practice_exercises', True)
+        include_time = self.saving_config.get('include_time_estimates', True)
+
+        filename = f"{self.output_dir}/{base_filename}_learning_guide.xlsx"
+
+        with pd.ExcelWriter(filename, engine='openpyxl') as writer:
+            # 1. 核心概念学习路径（根据详细程度调整）
+            if level in ['detailed', 'comprehensive']:
+                self._save_detailed_core_concepts(writer, trainer, graph, compression_ranking, include_time,
+                                                  include_practice)
+
+            # 2. 原理迁移应用指南
+            if migration_ranking and level in ['detailed', 'comprehensive']:
+                self._save_detailed_migration_guide(writer, migration_ranking, graph)
+
+            # 3. 个性化学习计划
+            if level in ['detailed', 'comprehensive']:
+                self._save_comprehensive_learning_plan(writer, compression_ranking, migration_ranking, trainer)
+
+            # 4. 学习效率建议
+            self._save_efficiency_recommendations(writer, trainer, graph)
+
+            # 5. 简练版总结（始终生成）
+            self._save_brief_summary(writer, compression_ranking, migration_ranking, trainer)
+
+    def _save_detailed_core_concepts(self, writer, trainer, graph, compression_ranking, include_time, include_practice):
+        """保存详细的核心概念学习路径 - 使用 Advisor"""
+        core_concepts_sheet = []
+
+        if compression_ranking:
+            ranking_count = self.saving_config.get('compression_ranking_count', 10)
+            core_concepts = [(concept, rank) for rank, (concept, *_) in enumerate(compression_ranking[:ranking_count])]
+
+            for concept, rank in core_concepts:
+                # 计算学习时间
+                time_info = {}
+                if include_time:
+                    time_info = self.calculate_study_time(
+                        len(getattr(trainer, 'energy_history', [])),
+                        rank,
+                        len(core_concepts)
+                    )
+
+                # 获取强关联概念
+                strong_connections = self._get_strong_connections(concept, graph,
+                                                                  self.saving_config.get('strong_connections_count', 5))
+
+                # 使用 LearningAdvisor 生成建议
+                practice_suggestions = ""
+                if include_practice and self.learning_advisor:
+                    practice_suggestions = self.learning_advisor.generate_detailed_practice_suggestions(concept)
+
+                learning_strategy = ""
+                if self.learning_advisor:
+                    learning_strategy = self.learning_advisor.generate_enhanced_learning_strategy(
+                        concept, rank, len(core_concepts)
+                    )
+
+                expected_mastery = ""
+                if self.learning_advisor:
+                    expected_mastery = self.learning_advisor.generate_expected_mastery_level(rank)
+
+                concept_data = {
+                    '学习阶段': f'阶段{rank + 1}',
+                    '核心概念': concept,
+                    '学习优先级': '极高' if rank < 2 else '高' if rank < 5 else '中',
+                    '建议学习时长': f"{time_info.get('concept_study_minutes', 15)}分钟" if time_info else "15分钟",
+                    '推荐学习次数': f"{time_info.get('recommended_sessions', 1)}次" if time_info else "1次",
+                    '强关联概念': "、".join([conn[0] for conn in strong_connections]),
+                    '关联强度': "、".join([f"{conn[1]:.2f}" for conn in strong_connections]),
+                    '学习策略': learning_strategy,
+                    '练习建议': practice_suggestions,
+                    '预期掌握程度': expected_mastery
+                }
+
+                core_concepts_sheet.append(concept_data)
+
+        if core_concepts_sheet:
+            pd.DataFrame(core_concepts_sheet).to_excel(writer, sheet_name='核心概念详细学习路径', index=False)
+
+    def _save_comprehensive_learning_plan(self, writer, compression_ranking, migration_ranking, trainer):
+        """保存综合学习计划 - 使用 Advisor"""
+        learning_plan = []
+        total_weeks = self.saving_config.get('learning_plan_weeks', 6)
+
+        # 第一阶段：基础概念建立（1-2周）
+        if compression_ranking:
+            phase1_concepts = [concept for concept, _, _, _, _, _, _ in compression_ranking[:3]]
+
+            # 使用 LearningAdvisor 生成任务和资源
+            tasks = ""
+            resources = ""
+            if self.learning_advisor:
+                tasks = self.learning_advisor.generate_phase_tasks(phase1_concepts, 'foundation')
+                resources = self.learning_advisor.generate_learning_resources(phase1_concepts)
+
+            learning_plan.append({
+                '阶段': '第一阶段（1-2周）',
+                '重点目标': '建立核心概念体系',
+                '核心内容': f"深度学习: {', '.join(phase1_concepts)}",
+                '具体任务': tasks,
+                '时间分配': '每天45-60分钟，重点概念反复练习',
+                '评估标准': '能够解释概念本质并给出3个应用实例',
+                '学习资源': resources
             })
 
-        # 原理迁移桥梁
+        # 第二阶段：原理迁移应用（2-3周）
         if migration_ranking:
-            for i, (principle, score, freq, efficiency, domain_span, duration) in enumerate(migration_ranking[:10]):
-                learning_data.append({
-                    '类型': '原理迁移桥梁',
-                    '排名': i + 1,
-                    '概念': principle,
-                    '迁移频率': freq,
-                    '平均效率': efficiency,
-                    '领域跨度': domain_span,
-                    '教学价值': '极高' if efficiency > 0.7 else '高' if efficiency > 0.5 else '中'
-                })
+            phase2_principles = [principle for principle, _, _, _, _, _ in migration_ranking[:2]]
 
-        if learning_data:
-            df = pd.DataFrame(learning_data)
-            filename = f"{self.output_dir}/{base_filename}_learning_paths.xlsx"
-            df.to_excel(filename, index=False, sheet_name='学习路径建议')
-            print(f"📚 学习路径表: {len(learning_data)} 条建议")
+            tasks = ""
+            resources = ""
+            if self.learning_advisor:
+                tasks = self.learning_advisor.generate_phase_tasks(phase2_principles, 'application')
+                resources = self.learning_advisor.generate_learning_resources(phase2_principles)
 
-    def _calculate_stability_score(self, migration_data):
-        """计算迁移稳定性得分"""
-        count = migration_data['count']
-        duration = migration_data['last_detection'] - migration_data['first_detection']
+            learning_plan.append({
+                '阶段': '第二阶段（2-3周）',
+                '重点目标': '掌握核心原理的跨领域应用',
+                '核心内容': f"重点原理: {', '.join(phase2_principles)}",
+                '具体任务': tasks,
+                '时间分配': '每天60-75分钟，注重项目实践',
+                '评估标准': '能够在不同领域应用原理解决问题',
+                '学习资源': resources
+            })
 
-        if count == 0:
-            return 0
+        # 第三阶段：知识整合拓展（1-2周）
+        if compression_ranking and len(compression_ranking) > 5:
+            phase3_concepts = [concept for concept, _, _, _, _, _, _ in compression_ranking[3:8]]
 
-        frequency_stability = min(1.0, count / 10)  # 出现次数稳定性
-        time_stability = min(1.0, duration / 5000)  # 时间持续性
+            tasks = ""
+            resources = ""
+            if self.learning_advisor:
+                tasks = self.learning_advisor.generate_phase_tasks(phase3_concepts, 'integration')
+                resources = self.learning_advisor.generate_learning_resources(phase3_concepts)
 
-        return 0.6 * frequency_stability + 0.4 * time_stability
+            learning_plan.append({
+                '阶段': '第三阶段（1-2周）',
+                '重点目标': '知识整合和系统化',
+                '核心内容': f"扩展概念: {', '.join(phase3_concepts[:5])}",
+                '具体任务': tasks,
+                '时间分配': '每天30-45分钟，注重知识梳理',
+                '评估标准': '能够构建完整的知识网络图',
+                '学习资源': resources
+            })
 
-    def _calculate_teaching_value(self, migration):
-        """计算迁移的教学价值"""
-        efficiency_score = migration['avg_efficiency'] * 40
-        frequency_score = min(migration['occurrence_count'] * 3, 30)
-        span_score = migration['avg_domain_span'] * 10
-        stability_score = migration['stability_score'] * 20
+        if learning_plan:
+            pd.DataFrame(learning_plan).to_excel(writer, sheet_name='综合学习计划', index=False)
 
-        return efficiency_score + frequency_score + span_score + stability_score
+    def _save_detailed_migration_guide(self, writer, migration_ranking, graph):
+        """保存详细的迁移指南 - 使用 Advisor"""
+        if not migration_ranking:
+            return
+
+        migration_guide = []
+        for i, (principle, score, freq, efficiency, domain_span, duration) in enumerate(migration_ranking[:8]):
+            application_domains = self._get_application_domains(principle, graph)
+
+            # 使用 LearningAdvisor 生成建议
+            learning_tips = ""
+            practice_suggestions = ""
+            if self.learning_advisor:
+                learning_tips = self.learning_advisor.generate_migration_learning_tips(principle, efficiency,
+                                                                                       domain_span)
+                practice_suggestions = self.learning_advisor.generate_detailed_practice_suggestions(principle)
+
+            migration_guide.append({
+                '原理名称': principle,
+                '综合价值': round(score, 1),
+                '应用频率': freq,
+                '迁移效率': round(efficiency, 3),
+                '领域跨度': f"{domain_span:.1f}个领域",
+                '应用领域': "、".join(application_domains),
+                '学习重点': learning_tips,
+                '练习建议': practice_suggestions,
+                '掌握难度': self._get_migration_difficulty(efficiency, domain_span),
+                '应用价值': self._get_migration_application_value(principle, freq)
+            })
+
+        if migration_guide:
+            pd.DataFrame(migration_guide).to_excel(writer, sheet_name='原理迁移详细指南', index=False)
+
+    def _save_efficiency_recommendations(self, writer, trainer, graph):
+        """保存效率建议 - 使用 Advisor"""
+        efficiency_tips = []
+        if self.efficiency_advisor:
+            efficiency_tips = self.efficiency_advisor.generate_efficiency_tips(trainer, graph)
+
+        if efficiency_tips:
+            pd.DataFrame(efficiency_tips).to_excel(writer, sheet_name='学习效率建议', index=False)
+
+    def _get_migration_difficulty(self, efficiency: float, domain_span: float) -> str:
+        """获取迁移难度评估"""
+        if efficiency > 0.7 and domain_span > 2.0:
+            return "中等（高效且广泛适用）"
+        elif efficiency > 0.7:
+            return "简单（高效但适用范围集中）"
+        elif domain_span > 2.0:
+            return "中等（适用范围广但需练习）"
+        else:
+            return "较难（需要较多练习掌握）"
+
+    def _get_migration_application_value(self, principle: str, frequency: int) -> str:
+        """获取迁移应用价值"""
+        high_value_principles = ['递归', '迭代', '优化', '抽象', '系统思维']
+
+        if principle in high_value_principles:
+            if frequency >= 5:
+                return "极高（核心原理且频繁应用）"
+            else:
+                return "高（核心原理）"
+        elif frequency >= 5:
+            return "高（频繁应用）"
+        else:
+            return "中等（有应用价值）"
+
+    def _save_brief_summary(self, writer, compression_ranking, migration_ranking, trainer):
+        """保存简练版总结 - 使用 Advisor"""
+        summary_data = []
+
+        # 核心概念总结
+        if compression_ranking:
+            top_concepts = [concept for concept, _, _, _, _, _, _ in compression_ranking[:5]]
+            summary_data.append({
+                '类别': '核心概念',
+                '重点内容': ', '.join(top_concepts),
+                '学习建议': '按顺序深度学习，建立概念间的联系',
+                '时间建议': '前2周重点学习，每天45-60分钟'
+            })
+
+        # 原理迁移总结
+        if migration_ranking:
+            top_principles = [principle for principle, _, _, _, _, _ in migration_ranking[:3]]
+            summary_data.append({
+                '类别': '关键原理',
+                '重点内容': ', '.join(top_principles),
+                '学习建议': '注重跨领域应用，通过项目实践掌握',
+                '时间建议': '第3-4周重点学习，每天60分钟'
+            })
+
+        # 学习效率总结
+        if hasattr(trainer, 'energy_history') and trainer.energy_history:
+            improvement = (trainer.energy_history[0] - trainer.energy_history[-1]) / trainer.energy_history[0] * 100
+            summary_data.append({
+                '类别': '学习效率',
+                '重点内容': f'认知效率提升{improvement:.1f}%',
+                '学习建议': '继续保持当前学习节奏，适时调整方法',
+                '时间建议': '定期复习，每周安排1-2次综合练习'
+            })
+
+        if summary_data:
+            pd.DataFrame(summary_data).to_excel(writer, sheet_name='学习要点总结', index=False)
+
+    def _get_strong_connections(self, concept: str, graph, top_n: int = 5) -> List[Tuple[str, float]]:
+        """获取概念的强连接"""
+        connections = []
+        for neighbor in graph.neighbors(concept):
+            if graph.has_edge(concept, neighbor):
+                energy = graph[concept][neighbor]['weight']
+                if energy < 1.5:  # 只考虑能耗较低的强连接
+                    connections.append((neighbor, energy))
+
+        connections.sort(key=lambda x: x[1])  # 按能耗排序
+        return connections[:top_n]
+
+    def _get_learning_strategy(self, concept: str, rank: int, total: int) -> str:
+        """获取学习策略建议"""
+        if rank == 0:
+            return "作为知识体系的基石，建议深度学习并建立多个应用场景"
+        elif rank < 3:
+            return "核心概念，建议理论+实践结合学习，建立跨领域连接"
+        elif rank < 6:
+            return "重要概念，建议在掌握前几个概念后学习，注重应用"
+        else:
+            return "扩展概念，可作为知识体系的补充，按需学习"
+
+    def _get_application_domains(self, principle: str, graph) -> List[str]:
+        """获取原理的应用领域"""
+        domains = set()
+        for neighbor in graph.neighbors(principle):
+            if graph.has_edge(principle, neighbor):
+                domain = graph.nodes[neighbor].get('domain', 'other')
+                if domain != 'principles':
+                    domains.add(domain)
+
+        domain_names = {
+            'math': '数学', 'cs': '计算机科学', 'ai': '人工智能',
+            'physics': '物理学', 'cognitive_science': '认知科学',
+            'neuroscience': '神经科学', 'philosophy': '哲学',
+            'economics': '经济学', 'principles': '原理'
+        }
+
+        return [domain_names.get(d, d) for d in list(domains)[:4]]
+
+    def _get_practice_suggestions(self, principle: str, efficiency: float) -> str:
+        """获取练习建议"""
+        practice_map = {
+            '递归': "从简单问题开始，逐步增加复杂度，如斐波那契数列→汉诺塔",
+            '迭代': "设计渐进式练习，关注收敛性和效率",
+            '优化': "结合实际案例，比较不同优化策略的效果",
+            '抽象': "练习从具体实例中提取共性特征",
+            '变换': "练习同一问题的不同表示和解决方法"
+        }
+
+        base_suggestion = practice_map.get(principle, "通过具体案例和应用场景来巩固理解")
+
+        if efficiency > 0.6:
+            return f"{base_suggestion}，可挑战复杂综合应用"
+        else:
+            return f"{base_suggestion}，建议从基础应用开始"
+
+
+    def _save_config_summary(self, learning_profile, base_filename):
+        """保存配置摘要"""
+        config_data = {
+            '保存时间': datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            '训练模式': self.current_mode,
+            '语义模式': self.semantic_mode,
+            '学习风格': learning_profile or {}
+        }
+
+        filename = f"{self.output_dir}/{base_filename}_config.json"
+        with open(filename, 'w', encoding='utf-8') as f:
+            json.dump(config_data, f, ensure_ascii=False, indent=2)
+
+    def _get_learning_trait_name(self, key: str) -> str:
+        """获取学习特征名称"""
+        names = {
+            'focus_strength': '专注力强度',
+            'exploration_tendency': '探索倾向',
+            'memory_persistence': '记忆持久性',
+            'abstraction_ability': '抽象能力',
+            'cross_domain_facility': '跨领域能力'
+        }
+        return names.get(key, key)
+
+    def _get_learning_trait_description(self, key: str, value: float) -> str:
+        """获取学习特征描述"""
+        if key == 'focus_strength':
+            return "高度专注" if value > 0.7 else "中等专注" if value > 0.4 else "容易分心"
+        elif key == 'exploration_tendency':
+            return "冒险探索" if value > 0.7 else "平衡探索" if value > 0.4 else "保守学习"
+        elif key == 'memory_persistence':
+            return "过目不忘" if value > 0.7 else "正常记忆" if value > 0.4 else "快速遗忘"
+        elif key == 'abstraction_ability':
+            return "抽象思维" if value > 0.7 else "具体思维" if value > 0.4 else "经验思维"
+        elif key == 'cross_domain_facility':
+            return "跨界整合" if value > 0.7 else "跨域应用" if value > 0.4 else "专业深入"
+        return ""
+
+    def _get_parameter_name(self, param: str) -> str:
+        """获取参数名称"""
+        names = {
+            'learning_rate': '学习率',
+            'forgetting_rate': '遗忘率',
+            'cognitive_temperature': '认知温度',
+            'exploration_ratio': '探索比例'
+        }
+        return names.get(param, param)
+
+
+# #未来的数据保存器
+# class AIEnhancedDataSaver(CognitiveDataSaver):
+#     """AI增强的数据保存器"""
+#
+#     def save_ai_enhanced_results(self, training_results, ai_analysis, ai_advice, student_profile):
+#         """保存AI增强结果"""
+#         base_filename = self._generate_ai_filename()
+#
+#         # 保存训练结果
+#         super().save_comprehensive_results(
+#             training_results['trainer'],
+#             training_results['graph'],
+#             training_results['concepts'],
+#             training_results['compression_ranking'],
+#             training_results['migration_ranking']
+#         )
+#
+#         # 保存AI分析
+#         self._save_ai_analysis(ai_analysis, base_filename)
+#         self._save_ai_advice(ai_advice, base_filename)
+#         self._save_student_profile(student_profile, base_filename)
+#

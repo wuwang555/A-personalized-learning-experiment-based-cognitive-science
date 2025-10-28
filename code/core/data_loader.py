@@ -601,8 +601,10 @@ class CognitiveGraphDataset:
         return semantic_features
 
     def _analyze_chinese_abstraction_level(self, concept: str, definition: str) -> float:
-        """分析中文概念的抽象层次"""
+        """改进的中文概念抽象层次分析"""
         concept_abstraction = 0.0
+
+        # 1. 基于预定义概念层次的基础抽象度
         for level, examples in self.chinese_concept_hierarchy.items():
             if concept in examples:
                 if level == '具体概念':
@@ -615,17 +617,52 @@ class CognitiveGraphDataset:
                     concept_abstraction = 1.0
                 break
 
-        # 分析定义中的抽象词汇
-        abstract_words = ['原理', '理论', '方法', '系统', '结构', '过程', '机制']
-        definition_abstraction = 0.0
-        words = jieba.cut(definition)
-        for word in words:
-            if word in abstract_words:
-                definition_abstraction += 0.1
+        # 2. 基于定义文本的抽象度分析
+        if definition:
+            words = list(jieba.cut(definition))
 
-        definition_abstraction = min(1.0, definition_abstraction)
+            # 抽象词汇识别
+            abstract_indicators = {
+                '原理', '理论', '方法', '系统', '结构', '过程', '机制',
+                '概念', '思想', '模型', '框架', '范式', '认知', '思维',
+                '本质', '规律', '关系', '变化', '存在', '意识'
+            }
 
-        return max(concept_abstraction, definition_abstraction * 0.7)
+            # 具体词汇识别（降低抽象度）
+            concrete_indicators = {
+                '操作', '步骤', '实例', '例子', '具体', '实际', '应用',
+                '实现', '执行', '计算', '测量', '观察', '实验'
+            }
+
+            abstract_count = sum(1 for word in words if word in abstract_indicators)
+            concrete_count = sum(1 for word in words if word in concrete_indicators)
+
+            # 计算基于词汇的抽象度
+            total_indicators = abstract_count + concrete_count
+            if total_indicators > 0:
+                word_based_abstraction = abstract_count / total_indicators
+            else:
+                word_based_abstraction = 0.5
+
+            # 3. 基于定义长度的调整（长定义往往更抽象）
+            length_factor = min(1.0, len(definition) / 200)  # 归一化到0-1
+
+            # 4. 综合计算最终抽象度
+            if concept_abstraction > 0:  # 如果在预定义层次中找到
+                final_abstraction = (
+                        concept_abstraction * 0.6 +
+                        word_based_abstraction * 0.3 +
+                        length_factor * 0.1
+                )
+            else:  # 如果不在预定义层次中
+                final_abstraction = (
+                        word_based_abstraction * 0.7 +
+                        length_factor * 0.3
+                )
+
+            return min(1.0, max(0.0, final_abstraction))
+
+        return concept_abstraction  # 如果没有定义，返回基于名称的抽象度
 
     def _analyze_semantic_relation_density(self, definition: str) -> float:
         """分析语义关系密度"""
