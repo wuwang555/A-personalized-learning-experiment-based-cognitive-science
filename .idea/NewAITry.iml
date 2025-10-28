@@ -2,7 +2,7 @@
 <module type="PYTHON_MODULE" version="4">
   <component name="NewModuleRootManager">
     <content url="file://$MODULE_DIR$">
-      <sourceFolder url="file://$MODULE_DIR$/code" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/Cognitive_AI_Edu_systems" isTestSource="false" />
     </content>
     <orderEntry type="jdk" jdkName="C:\Users\24016\miniconda3\envs\MindSpore2.2.14" jdkType="Python SDK" />
     <orderEntry type="sourceFolder" forTests="false" />

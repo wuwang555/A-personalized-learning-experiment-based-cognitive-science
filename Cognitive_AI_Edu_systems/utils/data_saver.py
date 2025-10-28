@@ -8,10 +8,12 @@ from advisors.learning_advisor import LearningAdvisor
 from advisors.efficiency_advisor import EfficiencyAdvisor
 from unitary.config_manager import ConfigManager
 from unitary.trainer_interface import TrainingResult
+from utils.debug_utils import debug_save_parameters
 class CognitiveDataSaver:
     """增强的认知数据保存器 - 支持多模式多语义保存"""
 
     def __init__(self, output_dir="cognitive_results"):
+        self.base_output_dir = output_dir  # 改为 base_output_dir
         self.output_dir = output_dir
         os.makedirs(output_dir, exist_ok=True)
         self.timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -38,6 +40,19 @@ class CognitiveDataSaver:
         # 新增：Advisor 实例
         self.learning_advisor = None
         self.efficiency_advisor = None
+
+    def _setup_output_directory(self):
+        """设置基于模式和语义的输出目录"""
+        # 创建模式特定的子目录
+        mode_dir = f"{self.semantic_mode}_{self.current_mode}".lower()
+        self.output_dir = os.path.join(self.base_output_dir, mode_dir)
+        os.makedirs(self.output_dir, exist_ok=True)
+
+        # 同时创建时间戳子目录用于版本管理
+        timestamp_dir = os.path.join(self.output_dir, self.timestamp)
+        os.makedirs(timestamp_dir, exist_ok=True)
+
+        return timestamp_dir
 
     def set_advisors(self, learning_advisor, efficiency_advisor):
         """设置 Advisor 实例"""
@@ -90,48 +105,70 @@ class CognitiveDataSaver:
         self.current_mode = training_mode
         self.semantic_mode = semantic_mode
 
+    # 修改 save_comprehensive_results 方法
+    @debug_save_parameters
     def save_comprehensive_results(self, trainer, graph, concept_list,
                                    compression_ranking, migration_ranking,
                                    learning_profile=None, **kwargs):
-        """保存综合结果 - 支持所有模式"""
-        """保存综合结果 - 支持新接口"""
+        """保存综合结果 - 增强错误处理版本"""
 
-        # 从kwargs中提取模式特定数据
-        optimization_log = kwargs.get('optimization_log')
-        branch_data = kwargs.get('branch_data')
-        hybrid_data = kwargs.get('hybrid_data')
-        # 生成模式特定的文件名
+        # 设置输出目录
+        timestamp_dir = self._setup_output_directory()
+
+        # 处理 trainer 为 None 的情况
+        if trainer is None:
+            class TrainerProxy:
+                def __init__(self, graph, kwargs):
+                    self.compression_history = getattr(graph, 'compression_history',
+                                                       kwargs.get('compression_history', []))
+                    self.energy_history = getattr(graph, 'energy_history', kwargs.get('energy_history', []))
+                    self.migration_history = getattr(graph, 'migration_history', kwargs.get('migration_history', []))
+                    self.branch_optimizer = getattr(graph, 'branch_optimizer', None)
+                    self.branch_switch_log = getattr(graph, 'branch_switch_log', kwargs.get('branch_switch_log', []))
+
+            trainer = TrainerProxy(graph, kwargs)
+
+        # 使用新的目录结构
         mode_prefix = f"{self.semantic_mode}_{self.current_mode}"
         base_filename = f"{mode_prefix}_analysis_{self.timestamp}"
+        full_base_path = os.path.join(timestamp_dir, base_filename)
 
         print(f"💾 保存 {self.semantic_mode}语义-{self.current_mode}模式 分析结果...")
+        print(f"📁 保存路径: {timestamp_dir}")
 
-        # 1. 保存基础数据表
-        self._save_basic_data(trainer, graph, concept_list, base_filename)
+        try:
+            # 1. 保存基础数据表 - 使用新的路径
+            self._save_basic_data(trainer, graph, concept_list, full_base_path)
 
-        # 2. 模式特定的保存
-        if self.current_mode == "basic":
-            self._save_basic_mode_results(trainer, compression_ranking, migration_ranking, base_filename)
-        elif self.current_mode == "ai":
-            self._save_ai_mode_results(trainer, optimization_log, learning_profile, base_filename)
-        elif self.current_mode == "branch":
-            self._save_branch_mode_results(trainer, branch_data, base_filename)  # 添加branch_data参数
-        elif self.current_mode == "hybrid":
-            self._save_hybrid_mode_results(trainer, hybrid_data, base_filename)  # 添加hybrid_data参数
+            # 2. 模式特定的保存
+            if self.current_mode == "basic":
+                self._save_basic_mode_results(trainer, compression_ranking, migration_ranking, full_base_path)
+            elif self.current_mode == "ai":
+                self._save_ai_mode_results(trainer, kwargs.get('optimization_log'),
+                                           kwargs.get('learning_profile'), full_base_path)
+            elif self.current_mode == "branch":
+                self._save_branch_mode_results(trainer, kwargs.get('branch_data'), full_base_path)
+            elif self.current_mode == "hybrid":
+                self._save_hybrid_mode_results(trainer, kwargs.get('hybrid_data'), full_base_path)
 
-        # 3. 保存学习建议（所有模式都需要）
-        self._save_detailed_learning_suggestions(
-            trainer, graph, compression_ranking, migration_ranking, base_filename
-        )
+            # 3. 保存学习建议（所有模式都需要）
+            self._save_detailed_learning_suggestions(
+                trainer, graph, compression_ranking, migration_ranking, full_base_path
+            )
 
-        # 4. 保存配置文件
-        self._save_config_summary(learning_profile, base_filename)
+            # 4. 保存配置文件
+            self._save_config_summary(kwargs.get('learning_profile'), full_base_path)
 
-        print(f"✅ {self.current_mode.upper()}模式数据已保存到: {self.output_dir}")
-        print(f"📁 文件名: {base_filename}_*.xlsx")
+            print(f"✅ {self.current_mode.upper()}模式数据已保存到: {self.output_dir}")
+            print(f"📁 文件位置: {timestamp_dir}")
+
+        except Exception as e:
+            print(f"❌ 保存过程中出现错误: {e}")
+            # 尝试保存错误信息
+            self._save_error_info(e, full_base_path)
 
     def save_from_training_result(self, result: TrainingResult, concepts: List[str], config_manager: ConfigManager):
-        """从TrainingResult对象保存结果"""
+        """从TrainingResult对象保存结果 - 增强数据提供"""
         self.set_mode_info(
             result.additional_data.get('training_mode', 'basic'),
             config_manager.semantic_mode
@@ -143,25 +180,64 @@ class CognitiveDataSaver:
             efficiency_advisor=config_manager.efficiency_advisor
         )
 
-        # 提取压缩和迁移排名
-        compression_ranking = result.additional_data.get('compression_ranking', [])
-        migration_ranking = result.additional_data.get('migration_ranking', [])
+        # 创建一个更完整的 trainer 代理
+        class TrainerProxy:
+            def __init__(self, result):
+                # 基础历史数据
+                self.compression_history = getattr(result, 'compression_history', [])
+                self.energy_history = getattr(result, 'energy_history', [])
+                self.migration_history = getattr(result, 'migration_history', [])
 
-        self.save_comprehensive_results(
-            trainer=None,
-            graph=result.graph,
-            concept_list=concepts,
-            compression_ranking=compression_ranking,
-            migration_ranking=migration_ranking,
-            learning_profile=result.additional_data.get('learning_profile'),
-            **result.additional_data
-        )
+                # 从 additional_data 中获取其他数据
+                if hasattr(result, 'additional_data'):
+                    for key, value in result.additional_data.items():
+                        if key.endswith('_history'):
+                            setattr(self, key, value)
+                        elif key == 'branch_optimizer':
+                            self.branch_optimizer = value
+                        elif key == 'branch_switch_log':
+                            self.branch_switch_log = value
+                        elif key == 'mode_switch_log':
+                            self.mode_switch_log = value
 
-    def _save_basic_data(self, trainer, graph, concept_list, base_filename):
-        """保存基础数据表"""
-        # 压缩事件表
+        mock_trainer = TrainerProxy(result)
+
+        # 构建保存参数
+        save_args = {
+            'trainer': mock_trainer,
+            'graph': result.graph,
+            'concept_list': concepts,
+            'compression_ranking': result.additional_data.get('compression_ranking', []),
+            'migration_ranking': result.additional_data.get('migration_ranking', []),
+            'learning_profile': result.additional_data.get('learning_profile'),
+        }
+
+        # 添加其他额外数据到 kwargs
+        for key, value in result.additional_data.items():
+            if key not in save_args:
+                save_args[key] = value
+
+        # 调用保存方法
+        self.save_comprehensive_results(**save_args)
+
+    def _save_basic_data(self, trainer, graph, concept_list, base_path):
+        """保存基础数据表 - 修复版本"""
+        # 压缩事件表 - 从 result.additional_data 中获取压缩历史
         compression_data = []
-        for event in trainer.compression_history:
+
+        # 如果 trainer 为 None，尝试从其他地方获取压缩历史
+        if trainer is None:
+            # 从图属性中获取压缩历史（如果存在）
+            if hasattr(graph, 'compression_history'):
+                compression_history = graph.compression_history
+            else:
+                # 如果没有压缩历史数据，跳过保存
+                print("⚠️  无法获取压缩历史数据，跳过压缩事件保存")
+                compression_history = []
+        else:
+            compression_history = getattr(trainer, 'compression_history', [])
+
+        for event in compression_history:
             if isinstance(event, dict) and 'center' in event:
                 compression_data.append({
                     '迭代次数': event.get('iteration', 0),
@@ -176,187 +252,309 @@ class CognitiveDataSaver:
 
         if compression_data:
             df = pd.DataFrame(compression_data)
-            filename = f"{self.output_dir}/{base_filename}_compression_events.xlsx"
+            filename = f"{base_path}_compression_events.xlsx"  # 直接使用 base_path
             df.to_excel(filename, index=False, sheet_name='压缩事件明细')
 
-        # 能耗历史
-        if hasattr(trainer, 'energy_history') and trainer.energy_history:
+        # 能耗历史 - 同样修复
+        energy_history = []
+        if trainer is None:
+            if hasattr(graph, 'energy_history'):
+                energy_history = graph.energy_history
+            else:
+                print("⚠️  无法获取能耗历史数据，跳过能耗历史保存")
+        else:
+            energy_history = getattr(trainer, 'energy_history', [])
+
+        if energy_history:
             energy_data = []
-            for i, energy in enumerate(trainer.energy_history):
+            for i, energy in enumerate(energy_history):
                 if i % 100 == 0:  # 每100次迭代保存一次，减少数据量
                     energy_data.append({
                         '迭代次数': i,
                         '平均认知能耗': round(energy, 3),
-                        '改善百分比': round((trainer.energy_history[0] - energy) / trainer.energy_history[0] * 100, 1)
+                        '改善百分比': round((energy_history[0] - energy) / energy_history[0] * 100,
+                                            1) if energy_history else 0
                     })
 
             df_energy = pd.DataFrame(energy_data)
-            filename = f"{self.output_dir}/{base_filename}_energy_history.xlsx"
+            filename = f"{base_path}_energy_history.xlsx"  # 直接使用 base_path
             df_energy.to_excel(filename, index=False, sheet_name='能耗历史')
 
-    def _save_basic_mode_results(self, trainer, compression_ranking, migration_ranking, base_filename):
-        """保存基础模式特定结果"""
-        filename = f"{self.output_dir}/{base_filename}_basic_analysis.xlsx"
+    def _save_basic_mode_results(self, trainer, compression_ranking, migration_ranking, base_path):
+        """保存基础模式特定结果 - 修复版本"""
+        filename = f"{base_path}_basic_analysis.xlsx"
 
-        with pd.ExcelWriter(filename, engine='openpyxl') as writer:
-            # 压缩中心排名
-            compression_data = []
-            for i, (concept, score, count, cohesion, diversity, type_diversity, strength) in enumerate(
-                    compression_ranking[::]):
-                compression_data.append({
-                    '排名': i + 1,
-                    '核心概念': concept,
-                    '综合得分': round(score, 1),
-                    '压缩次数': count,
-                    '内聚性': round(cohesion, 3),
-                    '压缩强度': round(strength, 3),
-                    '关联多样性': round(diversity, 2)
-                })
+        try:
+            with pd.ExcelWriter(filename, engine='openpyxl') as writer:
+                sheets_created = 0
 
-            if compression_data:
-                pd.DataFrame(compression_data).to_excel(writer, sheet_name='压缩中心排名', index=False)
+                # 压缩中心排名
+                compression_data = []
+                if compression_ranking:
+                    for i, (concept, score, count, cohesion, diversity, type_diversity, strength) in enumerate(
+                            compression_ranking):
+                        compression_data.append({
+                            '排名': i + 1,
+                            '核心概念': concept,
+                            '综合得分': round(score, 1),
+                            '压缩次数': count,
+                            '内聚性': round(cohesion, 3),
+                            '压缩强度': round(strength, 3),
+                            '关联多样性': round(diversity, 2)
+                        })
 
-            # 迁移模式排名
-            if migration_ranking:
+                if compression_data:
+                    pd.DataFrame(compression_data).to_excel(writer, sheet_name='压缩中心排名', index=False)
+                    sheets_created += 1
+
+                # 迁移模式排名
                 migration_data = []
-                for i, (principle, score, freq, efficiency, domain_span, duration) in enumerate(migration_ranking[::]):
-                    migration_data.append({
-                        '排名': i + 1,
-                        '原理节点': principle,
-                        '综合得分': round(score, 1),
-                        '出现频次': freq,
-                        '迁移效率': round(efficiency, 3),
-                        '领域跨度': round(domain_span, 1),
-                        '持续时间': duration
-                    })
-                pd.DataFrame(migration_data).to_excel(writer, sheet_name='迁移模式排名', index=False)
+                if migration_ranking:
+                    for i, (principle, score, freq, efficiency, domain_span, duration) in enumerate(migration_ranking):
+                        migration_data.append({
+                            '排名': i + 1,
+                            '原理节点': principle,
+                            '综合得分': round(score, 1),
+                            '出现频次': freq,
+                            '迁移效率': round(efficiency, 3),
+                            '领域跨度': round(domain_span, 1),
+                            '持续时间': duration
+                        })
 
-    def _save_ai_mode_results(self, trainer, optimization_log, learning_profile, base_filename):
-        """保存AI模式特定结果"""
-        filename = f"{self.output_dir}/{base_filename}_ai_optimization.xlsx"
+                if migration_data:
+                    pd.DataFrame(migration_data).to_excel(writer, sheet_name='迁移模式排名', index=False)
+                    sheets_created += 1
 
-        with pd.ExcelWriter(filename, engine='openpyxl') as writer:
-            # 学习风格分析
-            if learning_profile:
+                # 确保至少有一个工作表
+                if sheets_created == 0:
+                    empty_df = pd.DataFrame([{'提示': '无分析数据可用'}])
+                    empty_df.to_excel(writer, sheet_name='数据摘要', index=False)
+
+        except Exception as e:
+            print(f"❌ 保存基础模式数据时出错: {e}")
+
+    def _save_ai_mode_results(self, trainer, optimization_log, learning_profile, base_path):
+        """保存AI模式特定结果 - 修复版本"""
+        filename = f"{base_path}_ai_optimization.xlsx"
+
+        try:
+            with pd.ExcelWriter(filename, engine='openpyxl') as writer:
+                sheets_created = 0
+
+                # 学习风格分析
                 profile_data = []
-                for key, value in learning_profile.items():
-                    profile_data.append({
-                        '学习特征': self._get_learning_trait_name(key),
-                        '强度值': round(value, 3),
-                        '描述': self._get_learning_trait_description(key, value)
-                    })
-                pd.DataFrame(profile_data).to_excel(writer, sheet_name='学习风格分析', index=False)
+                if learning_profile:
+                    for key, value in learning_profile.items():
+                        profile_data.append({
+                            '学习特征': self._get_learning_trait_name(key),
+                            '强度值': round(value, 3),
+                            '描述': self._get_learning_trait_description(key, value)
+                        })
 
-            # 参数优化历史
-            if optimization_log:
+                if profile_data:
+                    pd.DataFrame(profile_data).to_excel(writer, sheet_name='学习风格分析', index=False)
+                    sheets_created += 1
+
+                # 参数优化历史
                 optimization_data = []
-                for log in optimization_log:
-                    iteration = log.get('iteration', 0)
-                    old_params = log.get('old_parameters', {})
-                    new_params = log.get('new_parameters', {})
+                if optimization_log:
+                    for log in optimization_log:
+                        iteration = log.get('iteration', 0)
+                        old_params = log.get('old_parameters', {})
+                        new_params = log.get('new_parameters', {})
 
-                    for param in ['learning_rate', 'forgetting_rate', 'cognitive_temperature', 'exploration_ratio']:
-                        if param in old_params and param in new_params:
-                            old_val = old_params[param]
-                            new_val = new_params[param]
-                            change_pct = (new_val - old_val) / old_val * 100 if old_val != 0 else 0
+                        for param in ['learning_rate', 'forgetting_rate', 'cognitive_temperature', 'exploration_ratio']:
+                            if param in old_params and param in new_params:
+                                old_val = old_params[param]
+                                new_val = new_params[param]
+                                change_pct = (new_val - old_val) / old_val * 100 if old_val != 0 else 0
 
-                            optimization_data.append({
-                                '迭代节点': iteration,
-                                '参数名称': self._get_parameter_name(param),
-                                '调整前': round(old_val, 4),
-                                '调整后': round(new_val, 4),
-                                '变化幅度': f"{change_pct:+.1f}%",
-                                '调整原因': ', '.join(log.get('reasoning', ['系统自动优化']))
-                            })
+                                optimization_data.append({
+                                    '迭代节点': iteration,
+                                    '参数名称': self._get_parameter_name(param),
+                                    '调整前': round(old_val, 4),
+                                    '调整后': round(new_val, 4),
+                                    '变化幅度': f"{change_pct:+.1f}%",
+                                    '调整原因': ', '.join(log.get('reasoning', ['系统自动优化']))
+                                })
 
                 if optimization_data:
                     pd.DataFrame(optimization_data).to_excel(writer, sheet_name='参数优化历史', index=False)
+                    sheets_created += 1
 
-    def _save_branch_mode_results(self, trainer, base_filename):
-        """保存分支模式特定结果"""
+                # 确保至少有一个工作表
+                if sheets_created == 0:
+                    empty_df = pd.DataFrame([{'提示': '无AI优化数据可用'}])
+                    empty_df.to_excel(writer, sheet_name='AI优化摘要', index=False)
+
+        except Exception as e:
+            print(f"❌ 保存AI模式数据时出错: {e}")
+
+    def _save_branch_mode_results(self, trainer, branch_data, base_path):
+        """保存分支模式特定结果 - 修复版本"""
         if not hasattr(trainer, 'branch_optimizer'):
+            print("⚠️  分支优化器不存在，跳过分支模式保存")
             return
 
-        filename = f"{self.output_dir}/{base_filename}_branch_exploration.xlsx"
+        filename = f"{base_path}_branch_exploration.xlsx"
         branch_optimizer = trainer.branch_optimizer
 
-        with pd.ExcelWriter(filename, engine='openpyxl') as writer:
-            # 分支表现分析
-            branch_data = []
-            for branch_id, branch in branch_optimizer.branches.items():
-                fitness = branch.calculate_fitness(branch_optimizer.iteration_count)
+        try:
+            with pd.ExcelWriter(filename, engine='openpyxl') as writer:
+                sheets_created = 0
 
-                branch_data.append({
+                # 分支表现分析
+                branch_data_list = []
+                for branch_id, branch in branch_optimizer.branches.items():
+                    fitness = branch.calculate_fitness(branch_optimizer.iteration_count)
+
+                    branch_data_list.append({
+                        '分支ID': branch_id,
+                        '探索方向': branch.exploration_direction,
+                        '适应度得分': round(fitness, 3),
+                        '创建迭代': branch.creation_iteration,
+                        '性能记录数': len(branch.performance_history),
+                        '分支深度': branch.branch_depth,
+                        '当前状态': '活跃' if branch_id == branch_optimizer.active_branch_id else '候选'
+                    })
+
+                if branch_data_list:
+                    df_branch = pd.DataFrame(branch_data_list)
+                    df_branch.to_excel(writer, sheet_name='分支表现分析', index=False)
+                    sheets_created += 1
+                    print(f"  ✅ 分支表现分析: {len(branch_data_list)} 条记录")
+
+                # 分支切换记录
+                switch_data = []
+                if hasattr(trainer, 'branch_switch_log') and trainer.branch_switch_log:
+                    for switch in trainer.branch_switch_log:
+                        switch_data.append({
+                            '切换迭代': switch.get('iteration', 0),
+                            '从分支': switch.get('from_branch', ''),
+                            '到分支': switch.get('to_branch', ''),
+                            '切换原因': switch.get('reason', '')
+                        })
+
+                if switch_data:
+                    df_switch = pd.DataFrame(switch_data)
+                    df_switch.to_excel(writer, sheet_name='分支切换记录', index=False)
+                    sheets_created += 1
+                    print(f"  ✅ 分支切换记录: {len(switch_data)} 条记录")
+
+                # 分支性能历史
+                performance_data = []
+                for branch_id, branch in branch_optimizer.branches.items():
+                    for perf in branch.performance_history[:20]:  # 限制记录数量
+                        performance_data.append({
+                            '分支ID': branch_id,
+                            '迭代次数': perf.get('iteration', 0),
+                            '能量改善': round(perf.get('energy_improvement', 0), 3),
+                            '迁移多样性': perf.get('migration_diversity', 0),
+                            '稳定性': round(perf.get('stability', 0), 3),
+                            '压缩次数': perf.get('compression_count', 0)
+                        })
+
+                if performance_data:
+                    df_performance = pd.DataFrame(performance_data)
+                    df_performance.to_excel(writer, sheet_name='分支性能历史', index=False)
+                    sheets_created += 1
+                    print(f"  ✅ 分支性能历史: {len(performance_data)} 条记录")
+
+                # 确保至少有一个工作表
+                if sheets_created == 0:
+                    print("⚠️  没有分支数据可保存，创建空工作表")
+                    empty_df = pd.DataFrame([{'提示': '无分支数据可用'}])
+                    empty_df.to_excel(writer, sheet_name='分支数据摘要', index=False)
+
+                print(f"  ✅ 分支模式数据保存完成，创建了 {sheets_created} 个工作表")
+
+        except Exception as e:
+            print(f"❌ 保存分支模式数据时出错: {e}")
+            # 创建简单的备份保存
+            self._save_branch_backup(branch_optimizer, filename)
+
+    def _save_branch_backup(self, branch_optimizer, filename):
+        """分支数据备份保存"""
+        try:
+            # 简化的保存，只保存基本信息
+            backup_data = []
+            for branch_id, branch in branch_optimizer.branches.items():
+                backup_data.append({
                     '分支ID': branch_id,
-                    '探索方向': branch.exploration_direction,
-                    '适应度得分': round(fitness, 3),
-                    '创建迭代': branch.creation_iteration,
-                    '性能记录数': len(branch.performance_history),
-                    '分支深度': branch.branch_depth,
-                    '当前状态': '活跃' if branch_id == branch_optimizer.active_branch_id else '候选'
+                    '方向': branch.exploration_direction,
+                    '状态': '活跃' if branch_id == branch_optimizer.active_branch_id else '候选',
+                    '分支数': len(branch_optimizer.branches)
                 })
 
-            if branch_data:
-                pd.DataFrame(branch_data).to_excel(writer, sheet_name='分支表现分析', index=False)
+            if backup_data:
+                df = pd.DataFrame(backup_data)
+                df.to_excel(filename.replace('.xlsx', '_backup.xlsx'), index=False)
+                print(f"  ✅ 分支备份数据已保存")
+        except Exception as e:
+            print(f"❌ 分支备份保存失败: {e}")
 
-            # 分支切换记录
-            if hasattr(trainer, 'branch_switch_log') and trainer.branch_switch_log:
+    def _save_hybrid_mode_results(self, trainer, hybrid_data, base_path):
+        """保存混合模式特定结果 - 修复版本"""
+        filename = f"{base_path}_hybrid_analysis.xlsx"
+
+        try:
+            with pd.ExcelWriter(filename, engine='openpyxl') as writer:
+                sheets_created = 0
+
+                # 模式切换分析
                 switch_data = []
-                for switch in trainer.branch_switch_log:
-                    switch_data.append({
-                        '切换迭代': switch.get('iteration', 0),
-                        '从分支': switch.get('from_branch', ''),
-                        '到分支': switch.get('to_branch', ''),
-                        '切换原因': switch.get('reason', '')
-                    })
-                pd.DataFrame(switch_data).to_excel(writer, sheet_name='分支切换记录', index=False)
+                if hasattr(trainer, 'mode_switch_log') and trainer.mode_switch_log:
+                    for switch in trainer.mode_switch_log:
+                        switch_data.append({
+                            '切换迭代': switch.get('iteration', 0),
+                            '从模式': switch.get('from_mode', '').upper(),
+                            '到模式': switch.get('to_mode', '').upper(),
+                            '切换原因': switch.get('reason', ''),
+                            '当前能耗': round(switch.get('energy', 0), 3)
+                        })
 
-    def _save_hybrid_mode_results(self, trainer, base_filename):
-        """保存混合模式特定结果"""
-        filename = f"{self.output_dir}/{base_filename}_hybrid_analysis.xlsx"
+                if switch_data:
+                    pd.DataFrame(switch_data).to_excel(writer, sheet_name='模式切换记录', index=False)
+                    sheets_created += 1
 
-        with pd.ExcelWriter(filename, engine='openpyxl') as writer:
-            # 模式切换分析
-            if hasattr(trainer, 'mode_switch_log') and trainer.mode_switch_log:
-                switch_data = []
-                for switch in trainer.mode_switch_log:
-                    switch_data.append({
-                        '切换迭代': switch.get('iteration', 0),
-                        '从模式': switch.get('from_mode', '').upper(),
-                        '到模式': switch.get('to_mode', '').upper(),
-                        '切换原因': switch.get('reason', ''),
-                        '当前能耗': round(switch.get('energy', 0), 3)
-                    })
-                pd.DataFrame(switch_data).to_excel(writer, sheet_name='模式切换记录', index=False)
+                # 各模式贡献分析
+                contribution_data = []
+                if hasattr(trainer, 'compression_history') and trainer.compression_history:
+                    ai_compressions = [c for c in trainer.compression_history if c.get('active_mode') == 'ai']
+                    branch_compressions = [c for c in trainer.compression_history if c.get('active_mode') == 'branch']
 
-            # 各模式贡献分析
-            if hasattr(trainer, 'compression_history') and trainer.compression_history:
-                ai_compressions = [c for c in trainer.compression_history if c.get('active_mode') == 'ai']
-                branch_compressions = [c for c in trainer.compression_history if c.get('active_mode') == 'branch']
+                    contribution_data = [{
+                        '模式': 'AI优化',
+                        '压缩事件数': len(ai_compressions),
+                        '迁移事件数': len(
+                            [m for m in getattr(trainer, 'migration_history', []) if m.get('active_mode') == 'ai'])
+                    }, {
+                        '模式': '分支探索',
+                        '压缩事件数': len(branch_compressions),
+                        '迁移事件数': len(
+                            [m for m in getattr(trainer, 'migration_history', []) if m.get('active_mode') == 'branch'])
+                    }]
 
-                contribution_data = [{
-                    '模式': 'AI优化',
-                    '压缩事件数': len(ai_compressions),
-                    '迁移事件数': len(
-                        [m for m in getattr(trainer, 'migration_history', []) if m.get('active_mode') == 'ai'])
-                }, {
-                    '模式': '分支探索',
-                    '压缩事件数': len(branch_compressions),
-                    '迁移事件数': len(
-                        [m for m in getattr(trainer, 'migration_history', []) if m.get('active_mode') == 'branch'])
-                }]
+                if contribution_data:
+                    pd.DataFrame(contribution_data).to_excel(writer, sheet_name='模式贡献分析', index=False)
+                    sheets_created += 1
 
-                pd.DataFrame(contribution_data).to_excel(writer, sheet_name='模式贡献分析', index=False)
+                # 确保至少有一个工作表
+                if sheets_created == 0:
+                    empty_df = pd.DataFrame([{'提示': '无混合模式数据可用'}])
+                    empty_df.to_excel(writer, sheet_name='混合模式摘要', index=False)
+
+        except Exception as e:
+            print(f"❌ 保存混合模式数据时出错: {e}")
 
     def _save_detailed_learning_suggestions(self, trainer, graph, compression_ranking, migration_ranking,
-                                            base_filename):
+                                            base_path):
         """增强的学习建议生成 - 支持配置化详细程度"""
         level = self.saving_config.get('learning_suggestions_level', 'detailed')
         include_practice = self.saving_config.get('include_practice_exercises', True)
         include_time = self.saving_config.get('include_time_estimates', True)
 
-        filename = f"{self.output_dir}/{base_filename}_learning_guide.xlsx"
+        filename = f"{base_path}_learning_guide.xlsx"
 
         with pd.ExcelWriter(filename, engine='openpyxl') as writer:
             # 1. 核心概念学习路径（根据详细程度调整）
@@ -618,16 +816,6 @@ class CognitiveDataSaver:
         connections.sort(key=lambda x: x[1])  # 按能耗排序
         return connections[:top_n]
 
-    def _get_learning_strategy(self, concept: str, rank: int, total: int) -> str:
-        """获取学习策略建议"""
-        if rank == 0:
-            return "作为知识体系的基石，建议深度学习并建立多个应用场景"
-        elif rank < 3:
-            return "核心概念，建议理论+实践结合学习，建立跨领域连接"
-        elif rank < 6:
-            return "重要概念，建议在掌握前几个概念后学习，注重应用"
-        else:
-            return "扩展概念，可作为知识体系的补充，按需学习"
 
     def _get_application_domains(self, principle: str, graph) -> List[str]:
         """获取原理的应用领域"""
@@ -665,7 +853,7 @@ class CognitiveDataSaver:
             return f"{base_suggestion}，建议从基础应用开始"
 
 
-    def _save_config_summary(self, learning_profile, base_filename):
+    def _save_config_summary(self, learning_profile, base_path):
         """保存配置摘要"""
         config_data = {
             '保存时间': datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -674,7 +862,7 @@ class CognitiveDataSaver:
             '学习风格': learning_profile or {}
         }
 
-        filename = f"{self.output_dir}/{base_filename}_config.json"
+        filename = f"{base_path}_config.json"
         with open(filename, 'w', encoding='utf-8') as f:
             json.dump(config_data, f, ensure_ascii=False, indent=2)
 
@@ -713,7 +901,43 @@ class CognitiveDataSaver:
         }
         return names.get(param, param)
 
+    def _save_error_info(self, error, base_path):
+        """保存错误信息"""
+        try:
+            error_filename = f"{base_path}_error_info.txt"
+            with open(error_filename, 'w', encoding='utf-8') as f:
+                f.write(f"保存错误信息:\n")
+                f.write(f"时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
+                f.write(f"错误类型: {type(error).__name__}\n")
+                f.write(f"错误信息: {str(error)}\n")
+                f.write(f"训练模式: {self.current_mode}\n")
+                f.write(f"语义模式: {self.semantic_mode}\n")
+            print(f"📝 错误信息已保存: {error_filename}")
+        except Exception as e:
+            print(f"❌ 保存错误信息失败: {e}")
+    def cleanup_old_files(self, keep_recent_count=5):
+        """清理旧文件，只保留最近几个版本"""
+        for mode_dir in os.listdir(self.base_output_dir):
+            full_mode_dir = os.path.join(self.base_output_dir, mode_dir)
+            if os.path.isdir(full_mode_dir):
+                # 获取所有时间戳目录并排序
+                timestamp_dirs = []
+                for item in os.listdir(full_mode_dir):
+                    item_path = os.path.join(full_mode_dir, item)
+                    if os.path.isdir(item_path) and len(item) == 15:  # 时间戳格式验证
+                        timestamp_dirs.append((item, os.path.getctime(item_path)))
 
+                # 按创建时间排序
+                timestamp_dirs.sort(key=lambda x: x[1], reverse=True)
+
+                # 删除旧目录
+                for dir_name, _ in timestamp_dirs[keep_recent_count:]:
+                    dir_path = os.path.join(full_mode_dir, dir_name)
+                    import shutil
+                    shutil.rmtree(dir_path)
+                    print(f"🗑️  清理旧目录: {dir_path}")
+
+#
 # #未来的数据保存器
 # class AIEnhancedDataSaver(CognitiveDataSaver):
 #     """AI增强的数据保存器"""

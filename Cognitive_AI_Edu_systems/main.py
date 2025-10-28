@@ -120,23 +120,30 @@ class TrainingOrchestrator:
         result.energy_history = raw_results.get('energy_history', [])
 
         # 模式特定的额外数据
-        if mode == 'ai':
-            result.additional_data['optimization_log'] = raw_results.get('optimization_log', [])
-            result.additional_data['final_parameters'] = raw_results.get('final_parameters', {})
-        elif mode == 'branch':
-            result.additional_data['branch_data'] = raw_results.get('branch_data', {})
-            result.additional_data['branch_switch_log'] = raw_results.get('branch_switch_log', [])
-        elif mode == 'hybrid':
-            result.additional_data['hybrid_data'] = raw_results.get('hybrid_data', {})
-            result.additional_data['mode_switch_log'] = raw_results.get('switch_log', [])
+        additional_data = {}
 
-        result.additional_data['learning_profile'] = learning_profile
-        result.additional_data['training_mode'] = mode
+        # 复制原始结果中的所有额外字段
+        for key, value in raw_results.items():
+            if key not in ['graph', 'improvement', 'compression_history', 'migration_history', 'energy_history']:
+                additional_data[key] = value
+
+        # 添加学习档案和训练模式
+        if learning_profile is not None:
+            additional_data['learning_profile'] = learning_profile
+        additional_data['training_mode'] = mode
+
+        # 特别处理压缩和迁移排名
+        if 'compression_ranking' in raw_results:
+            additional_data['compression_ranking'] = raw_results['compression_ranking']
+        if 'migration_ranking' in raw_results:
+            additional_data['migration_ranking'] = raw_results['migration_ranking']
+
+        result.additional_data = additional_data
 
         return result
 
     def _save_training_results(self, result: TrainingResult, mode: str, concepts: List[str], learning_profile: Dict):
-        """保存训练结果"""
+        """保存训练结果 - 最终修复版本"""
         saver = CognitiveDataSaver()
         saver.set_mode_info(mode, self.config.semantic_mode)
         saver.set_saving_config(self.config.saving_config)
@@ -146,37 +153,37 @@ class TrainingOrchestrator:
             efficiency_advisor=self.config.efficiency_advisor
         )
 
-        # 提取压缩和迁移排名
-        compression_ranking = []
-        migration_ranking = []
+        # 确保历史数据附加到图上
+        result.attach_to_graph()
 
-        if hasattr(result, 'compression_ranking'):
-            compression_ranking = result.compression_ranking
-        if hasattr(result, 'migration_ranking'):
-            migration_ranking = result.migration_ranking
-
-        saver.save_comprehensive_results(
-            trainer=None,  # 可能需要调整
-            graph=result.graph,
-            concept_list=concepts,
-            compression_ranking=compression_ranking,
-            migration_ranking=migration_ranking,
-            learning_profile=learning_profile,
-            **result.additional_data
-        )
+        # 使用专门的保存方法
+        saver.save_from_training_result(result, concepts, self.config)
 
 
-def get_semantic_mode_choice() -> str:
-    """获取语义模式选择"""
-    print("\n请选择语义模式:")
-    print("1. 英文语义 (基于英文元结构)")
-    print("2. 中文语义 (基于中文元概念和文化语义)")
-    print("3. 混合模式 (中英文结合)")
-    print("4. 自适应模式 (根据概念特性自动选择,伪，实际上为固定)")
+    def _safe_save_results(self, saver: CognitiveDataSaver, result: TrainingResult, concepts: List[str],
+                           learning_profile: Dict):
+        """安全保存结果，避免参数冲突"""
+        # 构建安全的参数字典
+        save_args = {
+            'trainer': None,
+            'graph': result.graph,
+            'concept_list': concepts,
+            'compression_ranking': result.additional_data.get('compression_ranking', []),
+            'migration_ranking': result.additional_data.get('migration_ranking', [])
+        }
 
-    mode_choice = input("请输入选择 (1-4, 默认2): ").strip()
-    mode_map = {'1': 'english', '2': 'chinese', '3': 'hybrid', '4': 'adaptive'}
-    return mode_map.get(mode_choice, 'chinese')
+        # 合并 additional_data，但处理可能的冲突
+        for key, value in result.additional_data.items():
+            if key not in save_args:  # 避免覆盖基础参数
+                save_args[key] = value
+
+        # 特殊处理 learning_profile
+        if 'learning_profile' not in save_args and learning_profile is not None:
+            save_args['learning_profile'] = learning_profile
+
+        # 调用保存方法
+        saver.save_comprehensive_results(**save_args)
+
 
 
 def get_concept_set(concept_type: str = 'enhanced') -> List[str]:
@@ -238,52 +245,6 @@ def generate_random_learning_profile() -> Dict:
         'abstraction_ability': 0.99,
         'cross_domain_facility': 0.99
     }
-
-
-
-def analyze_chinese_semantic_patterns(trainer, graph, concepts):
-    """分析中文语义模式"""
-    print("\n=== 中文语义模式分析 ===")
-
-    # 获取概念数据
-    concept_data = trainer.dataset.load_concepts(concepts)
-
-    semantic_analysis = {}
-    for concept, data in concept_data.items():
-        if 'meta_features' in data:
-            features = data['meta_features']
-            semantic_analysis[concept] = {
-                '抽象层次': features.get('abstraction_level', 0),
-                '语义关系密度': features.get('relation_density', 0),
-                '认知匹配度': features.get('cognitive_match', 0),
-                '教育相关性': features.get('education_relevance', 0)
-            }
-
-    # 按抽象层次排序
-    if semantic_analysis:
-        sorted_by_abstraction = sorted(
-            semantic_analysis.items(),
-            key=lambda x: x[1]['抽象层次'],
-            reverse=True
-        )
-
-        print("\n🎯 概念抽象层次排名:")
-        for concept, features in sorted_by_abstraction[:10]:
-            abstraction = features['抽象层次']
-            level_desc = "高度抽象" if abstraction > 0.7 else "中等抽象" if abstraction > 0.4 else "具体概念"
-            print(f"  {concept:12s}: {abstraction:.3f} ({level_desc})")
-
-        # 分析语义关系模式
-        high_relation_concepts = [
-            concept for concept, features in semantic_analysis.items()
-            if features.get('语义关系密度', 0) > 0.3
-        ]
-
-        if high_relation_concepts:
-            print(f"\n🔗 高语义关系密度概念: {', '.join(high_relation_concepts[:5])}")
-
-    return semantic_analysis
-
 
 def run_interactive_mode():
     """交互式模式 - 使用新的协调器"""
@@ -1064,47 +1025,6 @@ def get_expected_effect(mode: str) -> str:
         'hybrid': "平衡学习深度和广度"
     }
     return effects.get(mode, "提升学习效果")
-
-#未来AI接口设计
-# # 新增AI增强训练模式
-# def run_ai_enhanced_training(concepts, student_profile=None, semantic_mode='chinese',
-#                              iterations=10000, save_results=False):
-#     """运行AI增强训练"""
-#
-#     # 初始化AI组件
-#     generative_advisor = GenerativeLearningAdvisor(use_mock=True)
-#     education_ai = PersonalizedEducationAI(student_profile, [])
-#
-#     # 运行基础训练
-#     results = run_basic_training(concepts, semantic_mode, iterations, False)
-#
-#     # AI增强分析
-#     ai_analysis = generative_advisor.analyze_learning_patterns(
-#         results,
-#         results['compression_ranking'],
-#         results['migration_ranking']
-#     )
-#
-#     # 生成AI建议
-#     ai_advice = generative_advisor.generate_personalized_advice(
-#         student_profile,
-#         results,
-#         {'semantic_mode': semantic_mode, 'iterations': iterations}
-#     )
-#
-#     # 保存结果（包含AI建议）
-#     if save_results:
-#         enhanced_saver = AIEnhancedDataSaver()
-#         enhanced_saver.save_ai_enhanced_results(
-#             results, ai_analysis, ai_advice, student_profile
-#         )
-#
-#     return {
-#         'training_results': results,
-#         'ai_analysis': ai_analysis,
-#         'ai_advice': ai_advice
-#     }
-
 
 if __name__ == "__main__":
     # 在PyCharm中，你可以:

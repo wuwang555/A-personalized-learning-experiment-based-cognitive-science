@@ -67,3 +67,14 @@ class TrainingResult:
     def get(self, key, default=None):
         """支持字典式的get方法"""
         return self.to_dict().get(key, default)
+
+    def attach_to_graph(self):
+        """将历史数据附加到图上以便访问"""
+        if self.graph is not None:
+            if not hasattr(self.graph, 'compression_history'):
+                self.graph.compression_history = self.compression_history
+            if not hasattr(self.graph, 'energy_history'):
+                self.graph.energy_history = self.energy_history
+            if not hasattr(self.graph, 'migration_history'):
+                self.graph.migration_history = self.migration_history
+
