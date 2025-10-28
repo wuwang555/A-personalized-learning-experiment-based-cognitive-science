@@ -6,6 +6,8 @@ import os
 from datetime import datetime
 from advisors.learning_advisor import LearningAdvisor
 from advisors.efficiency_advisor import EfficiencyAdvisor
+from unitary.config_manager import ConfigManager
+from unitary.trainer_interface import TrainingResult
 class CognitiveDataSaver:
     """增强的认知数据保存器 - 支持多模式多语义保存"""
 
@@ -90,10 +92,14 @@ class CognitiveDataSaver:
 
     def save_comprehensive_results(self, trainer, graph, concept_list,
                                    compression_ranking, migration_ranking,
-                                   learning_profile=None, optimization_log=None,
-                                   branch_data=None, hybrid_data=None):
+                                   learning_profile=None, **kwargs):
         """保存综合结果 - 支持所有模式"""
+        """保存综合结果 - 支持新接口"""
 
+        # 从kwargs中提取模式特定数据
+        optimization_log = kwargs.get('optimization_log')
+        branch_data = kwargs.get('branch_data')
+        hybrid_data = kwargs.get('hybrid_data')
         # 生成模式特定的文件名
         mode_prefix = f"{self.semantic_mode}_{self.current_mode}"
         base_filename = f"{mode_prefix}_analysis_{self.timestamp}"
@@ -123,6 +129,33 @@ class CognitiveDataSaver:
 
         print(f"✅ {self.current_mode.upper()}模式数据已保存到: {self.output_dir}")
         print(f"📁 文件名: {base_filename}_*.xlsx")
+
+    def save_from_training_result(self, result: TrainingResult, concepts: List[str], config_manager: ConfigManager):
+        """从TrainingResult对象保存结果"""
+        self.set_mode_info(
+            result.additional_data.get('training_mode', 'basic'),
+            config_manager.semantic_mode
+        )
+        self.set_saving_config(config_manager.saving_config)
+        self.set_learning_templates(config_manager.learning_templates)
+        self.set_advisors(
+            learning_advisor=config_manager.learning_advisor,
+            efficiency_advisor=config_manager.efficiency_advisor
+        )
+
+        # 提取压缩和迁移排名
+        compression_ranking = result.additional_data.get('compression_ranking', [])
+        migration_ranking = result.additional_data.get('migration_ranking', [])
+
+        self.save_comprehensive_results(
+            trainer=None,
+            graph=result.graph,
+            concept_list=concepts,
+            compression_ranking=compression_ranking,
+            migration_ranking=migration_ranking,
+            learning_profile=result.additional_data.get('learning_profile'),
+            **result.additional_data
+        )
 
     def _save_basic_data(self, trainer, graph, concept_list, base_filename):
         """保存基础数据表"""

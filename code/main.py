@@ -1,83 +1,169 @@
-# main.py 顶部的完整导入示例
+# main.py - 主要重构部分
 import argparse
 import random
 import pandas as pd
 from typing import Dict, List
+import sys
+from datetime import datetime
+
+# 新的导入
+from unitary.config_manager import ConfigManager
+from unitary.trainer_interface import BaseTrainer, TrainingResult
 from utils.multi_person_analyzer import MultiPersonAnalyzer
-from trainers.train import CognitiveTrainer
+from trainers.train import CognitiveTrainer, main as train_main
 from trainers.AI_enhanced_trainer import AIEnhancedCognitiveTrainer
 from trainers.branch_enhanced_trainer import BranchEnhancedCognitiveTrainer
 from trainers.hybrid_trainer import HybridCognitiveTrainer
 from utils.data_saver import CognitiveDataSaver
+from unitary.common_utils import *
 
-# 新增导入
-from advisors.learning_advisor import LearningAdvisor
-from advisors.efficiency_advisor import EfficiencyAdvisor
-from advisors.report_advisor import ReportAdvisor
+# 创建全局配置管理器实例
+config_manager = ConfigManager()
 
-from config.saving_config import SAVING_CONFIG, LEARNING_TEMPLATES, FILE_NAMING
-from datetime import datetime
-from trainers.train import analyze_compression_centers_optimized, analyze_migration_patterns_statistical
 
-from utils.common_utils import (
-    calculate_efficiency_score, get_mode_strengths, get_mode_config_suggestions,
-    get_mode_applications, get_top_concepts, get_top_principles,
-    generate_comparison_learning_summary, find_common_concepts,
-    get_mode_learning_tips, get_mode_selection_guide
-)
-class TrainingConfig:
-    """训练配置管理器"""
+class TrainingOrchestrator:
+    """训练流程协调器"""
 
-    def __init__(self):
-        self.saving_config = SAVING_CONFIG.copy()
-        self.learning_templates = LEARNING_TEMPLATES.copy()
-        self.file_naming = FILE_NAMING.copy()
+    def __init__(self, config_manager: ConfigManager):
+        self.config = config_manager
+        self.results = {}
 
-        # 初始化 Advisor 实例
-        self.learning_advisor = LearningAdvisor(
-            saving_config=self.saving_config,
-            learning_templates=self.learning_templates
+    def run_training(self, mode: str, concepts: List[str], learning_profile: Dict = None,
+                     save_results: bool = False, custom_config: Dict = None) -> TrainingResult:
+        """运行指定模式的训练"""
+
+        # 更新配置
+        if custom_config:
+            self.config.update_saving_config(**custom_config)
+
+        # 选择训练器
+        trainer = self._create_trainer(mode, learning_profile)
+        trainer.dataset.set_semantic_mode(self.config.semantic_mode)
+
+        # 运行训练
+        if mode == 'basic':
+            raw_results = self._run_basic_trainer(trainer, concepts)
+        elif mode == 'ai':
+            raw_results = self._run_ai_trainer(trainer, concepts, learning_profile)
+        elif mode == 'branch':
+            raw_results = self._run_branch_trainer(trainer, concepts, learning_profile)
+        elif mode == 'hybrid':
+            raw_results = self._run_hybrid_trainer(trainer, concepts, learning_profile)
+        else:
+            raise ValueError(f"不支持的训练模式: {mode}")
+
+        # 转换为统一结果格式
+        result = self._format_training_result(raw_results, mode, learning_profile)
+
+        # 保存结果
+        if save_results:
+            self._save_training_results(result, mode, concepts, learning_profile)
+
+        return result
+
+    def _create_trainer(self, mode: str, learning_profile: Dict):
+        """创建训练器实例"""
+        if mode == 'basic':
+            return CognitiveTrainer()
+        elif mode == 'ai':
+            return AIEnhancedCognitiveTrainer(learning_profile)
+        elif mode == 'branch':
+            return BranchEnhancedCognitiveTrainer(learning_profile)
+        elif mode == 'hybrid':
+            return HybridCognitiveTrainer(learning_profile)
+        else:
+            raise ValueError(f"未知的训练模式: {mode}")
+
+    def _run_basic_trainer(self, trainer, concepts: List[str]) -> Dict:
+        """运行基础训练器"""
+        graph, improvement, migration_types = trainer.train(concepts, iterations=self.config.iterations)
+
+        # 深度分析
+        from trainers.train import analyze_compression_centers_optimized, analyze_migration_patterns_statistical
+        compression_ranking = analyze_compression_centers_optimized(trainer, graph)
+        migration_ranking = analyze_migration_patterns_statistical(trainer, migration_types)
+
+        return {
+            'graph': graph,
+            'improvement': improvement,
+            'compression_ranking': compression_ranking,
+            'migration_ranking': migration_ranking,
+            'energy_history': trainer.energy_history,
+            'compression_history': trainer.compression_history,
+            'migration_types': migration_types
+        }
+
+    def _run_ai_trainer(self, trainer, concepts: List[str], learning_profile: Dict) -> Dict:
+        """运行AI训练器"""
+        results = trainer.train_with_ai_optimization(concepts, iterations=self.config.iterations)
+        return results
+
+    def _run_branch_trainer(self, trainer, concepts: List[str], learning_profile: Dict) -> Dict:
+        """运行分支训练器"""
+        results = trainer.train_with_branch_exploration(concepts, iterations=self.config.iterations)
+        return results
+
+    def _run_hybrid_trainer(self, trainer, concepts: List[str], learning_profile: Dict) -> Dict:
+        """运行混合训练器"""
+        results = trainer.train_hybrid(concepts, iterations=self.config.iterations)
+        return results
+
+    def _format_training_result(self, raw_results: Dict, mode: str, learning_profile: Dict) -> TrainingResult:
+        """格式化训练结果"""
+        result = TrainingResult()
+
+        # 基础字段映射
+        result.graph = raw_results.get('graph')
+        result.improvement = raw_results.get('improvement', 0.0)
+        result.compression_history = raw_results.get('compression_history', [])
+        result.migration_history = raw_results.get('migration_history', [])
+        result.energy_history = raw_results.get('energy_history', [])
+
+        # 模式特定的额外数据
+        if mode == 'ai':
+            result.additional_data['optimization_log'] = raw_results.get('optimization_log', [])
+            result.additional_data['final_parameters'] = raw_results.get('final_parameters', {})
+        elif mode == 'branch':
+            result.additional_data['branch_data'] = raw_results.get('branch_data', {})
+            result.additional_data['branch_switch_log'] = raw_results.get('branch_switch_log', [])
+        elif mode == 'hybrid':
+            result.additional_data['hybrid_data'] = raw_results.get('hybrid_data', {})
+            result.additional_data['mode_switch_log'] = raw_results.get('switch_log', [])
+
+        result.additional_data['learning_profile'] = learning_profile
+        result.additional_data['training_mode'] = mode
+
+        return result
+
+    def _save_training_results(self, result: TrainingResult, mode: str, concepts: List[str], learning_profile: Dict):
+        """保存训练结果"""
+        saver = CognitiveDataSaver()
+        saver.set_mode_info(mode, self.config.semantic_mode)
+        saver.set_saving_config(self.config.saving_config)
+        saver.set_learning_templates(self.config.learning_templates)
+        saver.set_advisors(
+            learning_advisor=self.config.learning_advisor,
+            efficiency_advisor=self.config.efficiency_advisor
         )
-        self.efficiency_advisor = EfficiencyAdvisor(
-            saving_config=self.saving_config
+
+        # 提取压缩和迁移排名
+        compression_ranking = []
+        migration_ranking = []
+
+        if hasattr(result, 'compression_ranking'):
+            compression_ranking = result.compression_ranking
+        if hasattr(result, 'migration_ranking'):
+            migration_ranking = result.migration_ranking
+
+        saver.save_comprehensive_results(
+            trainer=None,  # 可能需要调整
+            graph=result.graph,
+            concept_list=concepts,
+            compression_ranking=compression_ranking,
+            migration_ranking=migration_ranking,
+            learning_profile=learning_profile,
+            **result.additional_data
         )
-        self.report_advisor = ReportAdvisor()
-
-    def update_saving_config(self, **kwargs):
-        """更新保存配置并同步到 Advisor"""
-        self.saving_config.update(kwargs)
-        # 同步更新到 Advisor
-        self.learning_advisor.saving_config = self.saving_config
-        self.efficiency_advisor.saving_config = self.saving_config
-
-    def get_mode_filename(self, training_mode: str, semantic_mode: str, timestamp: str = None) -> str:
-        """生成模式特定的文件名"""
-        if timestamp is None:
-            timestamp = datetime.now().strftime(self.file_naming['timestamp_format'])
-
-        parts = []
-        if self.file_naming['include_semantic']:
-            parts.append(semantic_mode)
-        if self.file_naming['include_mode']:
-            parts.append(training_mode)
-        if self.file_naming['include_timestamp']:
-            parts.append(timestamp)
-
-        return "_".join(parts)
-
-    def calculate_efficiency_score(self, improvement: float, compression_count: int, migration_diversity: int) -> float:
-        """计算学习效率综合评分 - 使用新的 Advisor"""
-        return self.efficiency_advisor.calculate_efficiency_score(
-            improvement, compression_count, migration_diversity
-        )
-
-    # 在 TrainingConfig 类中更新 find_common_concepts 方法
-    def find_common_concepts(self, all_results: dict, min_appearance: int = 2) -> List[str]:
-        """找出在多个模式中都出现的核心概念 - 使用新的 Advisor"""
-        return self.efficiency_advisor.find_common_concepts(all_results, min_appearance)
-
-# 创建全局配置实例
-training_config = TrainingConfig()
 
 
 def get_semantic_mode_choice() -> str:
@@ -134,103 +220,6 @@ def get_concept_set(concept_type: str = 'enhanced') -> List[str]:
     return concept_sets.get(concept_type, enhanced_concepts)
 
 
-def save_training_results(trainer, graph, concepts, compression_ranking, migration_ranking,
-                          training_mode: str, semantic_mode: str, learning_profile: dict = None,
-                          optimization_log: list = None, branch_data: dict = None):
-    """统一的训练结果保存函数"""
-
-    # 创建数据保存器
-    saver = CognitiveDataSaver()
-
-    # 设置模式和语义信息
-    saver.set_mode_info(training_mode, semantic_mode)
-
-    # 传递配置和 Advisor
-    saver.set_saving_config(training_config.saving_config)
-    saver.set_learning_templates(training_config.learning_templates)
-    saver.set_advisors(
-        learning_advisor=training_config.learning_advisor,
-        efficiency_advisor=training_config.efficiency_advisor
-    )
-
-    # 保存结果
-    results = saver.save_comprehensive_results(
-        trainer=trainer,
-        graph=graph,
-        concept_list=concepts,
-        compression_ranking=compression_ranking,
-        migration_ranking=migration_ranking,
-        learning_profile=learning_profile,
-        optimization_log=optimization_log,
-        branch_data=branch_data
-    )
-
-    return results
-
-
-def run_multi_person_comparison(concept_type: str = 'enhanced', semantic_mode: str = 'chinese',
-                                population_size: int = 12, iterations: int = 5000):
-    """运行多人对比测试"""
-    print(f"👥 开始{population_size}人对比测试...")
-
-    concepts = get_concept_set(concept_type)
-    analyzer = MultiPersonAnalyzer()
-
-    # 测试所有模式
-    modes = ['basic', 'ai', 'branch', 'hybrid']
-
-    for mode in modes:
-        print(f"\n" + "=" * 50)
-        print(f"测试模式: {mode}")
-        print("=" * 50)
-
-        population_results = []
-
-        for i in range(population_size):
-            print(f"模拟个体 {i + 1}/{population_size}...")
-
-            learning_profile = generate_random_learning_profile()
-
-            if mode == 'basic':
-                result = run_basic_training(concepts, semantic_mode, iterations, save_results=False)
-                individual_result = {
-                    'profile': learning_profile,
-                    'result': {
-                        'graph': result['graph'],
-                        'improvement': result['improvement'],
-                        'compression_history': getattr(result, 'compression_history', []),
-                        'migration_history': getattr(result, 'migration_history', [])
-                    }
-                }
-            elif mode == 'ai':
-                result = run_ai_training(concepts, learning_profile, semantic_mode, iterations, save_results=False)
-                individual_result = {
-                    'profile': learning_profile,
-                    'result': result
-                }
-            elif mode == 'branch':
-                result = run_branch_training(concepts, learning_profile, semantic_mode, iterations, save_results=False)
-                individual_result = {
-                    'profile': learning_profile,
-                    'result': result
-                }
-            else:  # hybrid
-                result = run_hybrid_training(concepts, learning_profile, semantic_mode, iterations, save_results=False)
-                individual_result = {
-                    'profile': learning_profile,
-                    'result': result
-                }
-
-            population_results.append(individual_result)
-
-        # 分析该模式的人群表现
-        analyzer.add_population_results(population_results)
-        df, clusters = analyzer.analyze_population_performance(mode, semantic_mode)
-
-        print(f"✅ {mode}模式人群分析完成")
-
-    print(f"\n🎉 所有{len(modes)}种模式的多人对比测试完成！")
-    return analyzer
 
 def generate_random_learning_profile() -> Dict:
     """生成随机学习风格档案"""
@@ -251,280 +240,6 @@ def generate_random_learning_profile() -> Dict:
     }
 
 
-def run_basic_training(concepts: List[str], semantic_mode: str = 'chinese', iterations: int = 10000,
-                       save_results: bool = False, custom_config: dict = None):
-    """运行基础训练模式 - 增强保存版本"""
-    print(f"🚀 启动基础认知训练 - 语义模式: {semantic_mode}...")
-
-    # 更新配置（如果有）
-    if custom_config:
-        training_config.update_saving_config(**custom_config)
-
-    # 设置语义模式
-    trainer = CognitiveTrainer()
-    trainer.dataset.set_semantic_mode(semantic_mode)
-
-    trained_graph, improvement, migration_types = trainer.train(concepts, iterations=iterations)
-    trainer.visualize_training(migration_types)
-
-    # 深度分析
-    print("\n" + "=" * 50)
-    print("开始深度分析训练结果...")
-    print("=" * 50)
-
-    from trainers.train import analyze_compression_centers_optimized, analyze_migration_patterns_statistical, \
-        generate_enhanced_learning_paths_optimized
-
-    compression_ranking = analyze_compression_centers_optimized(trainer, trained_graph)
-    migration_ranking = analyze_migration_patterns_statistical(trainer, migration_types)
-
-    # 如果是中文模式，添加中文语义分析
-    if semantic_mode == 'chinese':
-        analyze_chinese_semantic_patterns(trainer, trained_graph, concepts)
-
-    generate_enhanced_learning_paths_optimized(trained_graph, compression_ranking, migration_ranking)
-
-    # 保存结果
-    if save_results:
-        save_training_results(
-            trainer=trainer,
-            graph=trained_graph,
-            concepts=concepts,
-            compression_ranking=compression_ranking,
-            migration_ranking=migration_ranking,
-            training_mode='basic',
-            semantic_mode=semantic_mode
-        )
-
-    return {
-        'graph': trained_graph,
-        'improvement': improvement,
-        'compression_ranking': compression_ranking,
-        'migration_ranking': migration_ranking,
-        'energy_history': trainer.energy_history,
-        'compression_history': trainer.compression_history,
-        'migration_types': migration_types
-    }
-
-
-def run_ai_training(concepts: List[str], learning_profile: Dict, semantic_mode: str = 'chinese',
-                    iterations: int = 10000, save_results: bool = False, custom_config: dict = None):
-    """运行AI优化训练模式 - 增强保存版本"""
-    print(f"🚀 启动AI优化认知训练 - 语义模式: {semantic_mode}...")
-    print(f"学习风格档案: {learning_profile}")
-
-    # 更新配置
-    if custom_config:
-        training_config.update_saving_config(**custom_config)
-
-    ai_trainer = AIEnhancedCognitiveTrainer(learning_profile)
-    ai_trainer.dataset.set_semantic_mode(semantic_mode)
-
-    results = ai_trainer.train_with_ai_optimization(concepts, iterations=iterations)
-
-    # 保存结果
-    if save_results:
-        save_training_results(
-            trainer=ai_trainer,
-            graph=results['graph'],
-            concepts=concepts,
-            compression_ranking=[],  # AI模式可能没有这些排名
-            migration_ranking=[],
-            training_mode='ai',
-            semantic_mode=semantic_mode,
-            learning_profile=learning_profile,
-            optimization_log=results.get('optimization_log', [])
-        )
-
-    # 生成个性化报告
-    generate_ai_report(results, learning_profile)
-
-    return results
-
-
-def run_branch_training(concepts: List[str], learning_profile: Dict, semantic_mode: str = 'chinese',
-                        iterations: int = 12000, save_results: bool = False, custom_config: dict = None):
-    """运行分支探索训练模式 - 增强保存版本"""
-    print(f"🌳 启动分支探索认知训练 - 语义模式: {semantic_mode}...")
-    print(f"学习风格档案: {learning_profile}")
-
-    # 更新配置
-    if custom_config:
-        training_config.update_saving_config(**custom_config)
-
-    branch_trainer = BranchEnhancedCognitiveTrainer(learning_profile)
-    branch_trainer.dataset.set_semantic_mode(semantic_mode)
-
-    results = branch_trainer.train_with_branch_exploration(concepts, iterations=iterations)
-
-    # 提取分支数据
-    branch_data = {
-        'branches': {},
-        'switch_log': results.get('branch_switch_log', []),
-        'performance': results.get('branch_performance', {})
-    }
-
-    # 收集分支详细信息
-    if hasattr(branch_trainer, 'branch_optimizer'):
-        branch_optimizer = branch_trainer.branch_optimizer
-        for branch_id, branch in branch_optimizer.branches.items():
-            branch_data['branches'][branch_id] = {
-                'exploration_direction': branch.exploration_direction,
-                'parameters': branch.parameters,
-                'fitness': branch.calculate_fitness(branch_optimizer.iteration_count),
-                'creation_iteration': branch.creation_iteration,
-                'performance_count': len(branch.performance_history),
-                'branch_depth': branch.branch_depth
-            }
-
-    # 保存结果
-    if save_results:
-        # 分支模式需要手动计算压缩和迁移排名（因为返回结构不同）
-        compression_ranking = []
-        migration_ranking = []
-
-        # 如果有压缩历史，计算压缩排名
-        if hasattr(branch_trainer, 'compression_history') and branch_trainer.compression_history:
-            compression_ranking = analyze_compression_centers_optimized(branch_trainer, results['graph'])
-
-        # 如果有迁移历史，计算迁移排名
-        if hasattr(branch_trainer, 'migration_history') and branch_trainer.migration_history:
-            # 构建迁移类型字典（类似基础模式）
-            migration_types = {}
-            for migration in branch_trainer.migration_history:
-                key = (migration['principle_node'], migration['from_node'], migration['to_node'])
-                if key not in migration_types:
-                    migration_types[key] = {
-                        'principle_node': migration['principle_node'],
-                        'from_node': migration['from_node'],
-                        'to_node': migration['to_node'],
-                        'count': 0,
-                        'total_efficiency': 0.0,
-                        'total_domain_span': 0.0,
-                        'sample_path': migration.get('path', []),
-                        'first_detection': migration['iteration'],
-                        'last_detection': migration['iteration']
-                    }
-                migration_types[key]['count'] += 1
-                migration_types[key]['total_efficiency'] += migration['efficiency']
-                migration_types[key]['total_domain_span'] += migration['domain_span']
-                migration_types[key]['last_detection'] = migration['iteration']
-
-            migration_ranking = analyze_migration_patterns_statistical(branch_trainer, migration_types)
-
-        save_training_results(
-            trainer=branch_trainer,
-            graph=results['graph'],
-            concepts=concepts,
-            compression_ranking=compression_ranking,
-            migration_ranking=migration_ranking,
-            training_mode='branch',
-            semantic_mode=semantic_mode,
-            learning_profile=learning_profile,
-            branch_data=branch_data
-        )
-
-    # 生成分支分析报告
-    generate_branch_report(results, branch_trainer)
-
-    return {
-        **results,
-        'branch_data': branch_data,
-        'energy_history': branch_trainer.energy_history,
-        'compression_history': branch_trainer.compression_history,
-        'migration_history': branch_trainer.migration_history
-    }
-
-
-def run_hybrid_training(concepts: List[str], learning_profile: Dict, semantic_mode: str = 'chinese',
-                        iterations: int = 15000, save_results: bool = False, custom_config: dict = None):
-    """运行混合训练模式 - 增强保存版本"""
-    print(f"🔄 启动AI-分支混合训练 - 语义模式: {semantic_mode}...")
-    print(f"学习风格档案: {learning_profile}")
-
-    # 更新配置
-    if custom_config:
-        training_config.update_saving_config(**custom_config)
-
-    hybrid_trainer = HybridCognitiveTrainer(learning_profile)
-    hybrid_trainer.dataset.set_semantic_mode(semantic_mode)
-
-    results = hybrid_trainer.train_hybrid(concepts, iterations=iterations)
-
-    # 提取混合模式特有数据
-    hybrid_data = {
-        'mode_switch_log': results.get('switch_log', []),
-        'final_parameters': results.get('final_parameters', {}),
-        'ai_contributions': {
-            'compressions': len([c for c in results.get('compression_history', []) if c.get('active_mode') == 'ai']),
-            'migrations': len([m for m in results.get('migration_history', []) if m.get('active_mode') == 'ai'])
-        },
-        'branch_contributions': {
-            'compressions': len(
-                [c for c in results.get('compression_history', []) if c.get('active_mode') == 'branch']),
-            'migrations': len([m for m in results.get('migration_history', []) if m.get('active_mode') == 'branch'])
-        }
-    }
-
-    # 保存结果
-    if save_results:
-        # 混合模式也需要计算压缩和迁移排名
-        compression_ranking = []
-        migration_ranking = []
-
-        # 计算压缩排名
-        if 'compression_history' in results and results['compression_history']:
-            # 创建一个临时trainer对象用于分析
-            temp_trainer = type('TempTrainer', (), {
-                'compression_history': results['compression_history'],
-                'iteration_count': iterations
-            })()
-            compression_ranking = analyze_compression_centers_optimized(temp_trainer, results['graph'])
-
-        # 计算迁移排名
-        if 'migration_history' in results and results['migration_history']:
-            migration_types = {}
-            for migration in results['migration_history']:
-                key = (migration['principle_node'], migration['from_node'], migration['to_node'])
-                if key not in migration_types:
-                    migration_types[key] = {
-                        'principle_node': migration['principle_node'],
-                        'from_node': migration['from_node'],
-                        'to_node': migration['to_node'],
-                        'count': 0,
-                        'total_efficiency': 0.0,
-                        'total_domain_span': 0.0,
-                        'sample_path': migration.get('path', []),
-                        'first_detection': migration['iteration'],
-                        'last_detection': migration['iteration']
-                    }
-                migration_types[key]['count'] += 1
-                migration_types[key]['total_efficiency'] += migration['efficiency']
-                migration_types[key]['total_domain_span'] += migration['domain_span']
-                migration_types[key]['last_detection'] = migration['iteration']
-
-            temp_trainer = type('TempTrainer', (), {
-                'migration_types': migration_types,
-                'iteration_count': iterations
-            })()
-            migration_ranking = analyze_migration_patterns_statistical(temp_trainer, migration_types)
-
-        save_training_results(
-            trainer=hybrid_trainer,
-            graph=results['graph'],
-            concepts=concepts,
-            compression_ranking=compression_ranking,
-            migration_ranking=migration_ranking,
-            training_mode='hybrid',
-            semantic_mode=semantic_mode,
-            learning_profile=learning_profile,
-            hybrid_data=hybrid_data
-        )
-
-    return {
-        **results,
-        'hybrid_data': hybrid_data
-    }
 
 def analyze_chinese_semantic_patterns(trainer, graph, concepts):
     """分析中文语义模式"""
@@ -569,35 +284,105 @@ def analyze_chinese_semantic_patterns(trainer, graph, concepts):
 
     return semantic_analysis
 
-def generate_ai_report(results: Dict, learning_profile: Dict):
-    """生成AI优化报告 - 使用新的 Advisor"""
-    return training_config.report_advisor.generate_ai_report(results, learning_profile)
 
-def generate_branch_report(results, trainer):
-    """生成分支探索报告 - 使用新的 Advisor"""
-    return training_config.report_advisor.generate_branch_report(results, trainer)
-
-def interactive_mode():
-    """交互式模式 - 增强保存版本"""
+def run_interactive_mode():
+    """交互式模式 - 使用新的协调器"""
     print("🧠 认知教育系统 - 交互式模式")
     print("=" * 50)
 
-    # 语义模式选择
-    semantic_mode = get_semantic_mode_choice()
+    # 获取用户输入
+    semantic_mode = get_semantic_mode_input()
+    training_mode = get_training_mode_input()
+    concept_type = get_concept_type_input()
+    iterations = get_iterations_input()
+    save_config = get_save_config_input()
 
-    # 模式选择
+    # 配置管理器
+    config_manager.set_semantic_mode(semantic_mode)
+    config_manager.set_training_mode(training_mode)
+    config_manager.set_concept_type(concept_type)
+    config_manager.set_iterations(iterations)
+
+    # 创建协调器
+    orchestrator = TrainingOrchestrator(config_manager)
+    concepts = get_concept_set(concept_type)
+    learning_profile = generate_random_learning_profile()
+
+    # 显示配置摘要
+    print(f"\n📋 训练配置摘要:")
+    print(f"  语义模式: {semantic_mode}")
+    print(f"  训练模式: {training_mode}")
+    print(f"  概念集: {concept_type} ({len(concepts)}个概念)")
+    print(f"  迭代次数: {iterations}")
+    print(f"  保存详细程度: {save_config['custom_config'].get('learning_suggestions_level', 'detailed')}")
+    print(f"  保存结果: {'是' if save_config['save_results'] else '否'}")
+    print("=" * 50)
+
+    # 确认开始
+    confirm = input("\n确认开始训练? (按Enter开始，输入q退出): ").strip()
+    if confirm.lower() in ['q', 'quit', 'exit']:
+        print("训练已取消")
+        return
+
+    # 运行训练
+    if training_mode == 'all':
+        results = {}
+        for mode in ['basic', 'ai', 'branch', 'hybrid']:
+            print(f"\n" + "=" * 50)
+            print(f"模式: {mode}认知训练")
+            print("=" * 50)
+
+            if mode == 'basic':
+                results[mode] = orchestrator.run_training(
+                    mode, concepts, None, save_config['save_results'], save_config['custom_config']
+                )
+            else:
+                results[mode] = orchestrator.run_training(
+                    mode, concepts, learning_profile, save_config['save_results'], save_config['custom_config']
+                )
+    else:
+        if training_mode == 'basic':
+            results = orchestrator.run_training(
+                training_mode, concepts, None, save_config['save_results'], save_config['custom_config']
+            )
+        else:
+            results = orchestrator.run_training(
+                training_mode, concepts, learning_profile, save_config['save_results'], save_config['custom_config']
+            )
+
+    print("\n🎉 所有训练完成！")
+    return results
+
+# 交互式模式的辅助函数
+def get_semantic_mode_input() -> str:
+    """获取语义模式输入"""
+    print("\n请选择语义模式:")
+    print("1. 英文语义 (基于英文元结构)")
+    print("2. 中文语义 (基于中文元概念和文化语义)")
+    print("3. 混合模式 (中英文结合)")
+    print("4. 自适应模式")
+
+    mode_choice = input("请输入选择 (1-4, 默认2): ").strip()
+    mode_map = {'1': 'english', '2': 'chinese', '3': 'hybrid', '4': 'adaptive'}
+    return mode_map.get(mode_choice, 'chinese')
+
+
+def get_training_mode_input() -> str:
+    """获取训练模式输入"""
     print("\n请选择训练模式:")
     print("1. 基础模式 (快速测试)")
     print("2. AI优化模式 (个性化学习)")
     print("3. 分支探索模式 (多策略优化)")
-    print("4. AI-分支混合模式 (解决局部最优)")
+    print("4. AI-分支混合模式")
     print("5. 完整测试 (所有模式)")
 
-    mode_map = {'1': 'basic', '2': 'ai', '3': 'branch', '4': 'hybrid', '5': 'all'}
     mode_choice = input("请输入选择 (1-5, 默认1): ").strip()
-    mode = mode_map.get(mode_choice, 'basic')
+    mode_map = {'1': 'basic', '2': 'ai', '3': 'branch', '4': 'hybrid', '5': 'all'}
+    return mode_map.get(mode_choice, 'basic')
 
-    # 概念集选择
+
+def get_concept_type_input() -> str:
+    """获取概念集类型输入"""
     print("\n请选择概念集规模:")
     print("1. 小规模 (8个概念, 快速测试)")
     print("2. 基础规模 (10个概念)")
@@ -606,9 +391,11 @@ def interactive_mode():
 
     concept_choice = input("请输入选择 (1-4, 默认3): ").strip()
     concept_map = {'1': 'small', '2': 'basic', '3': 'enhanced', '4': 'full'}
-    concept_type = concept_map.get(concept_choice, 'enhanced')
+    return concept_map.get(concept_choice, 'enhanced')
 
-    # 迭代次数
+
+def get_iterations_input() -> int:
+    """获取迭代次数输入"""
     print("\n请选择迭代次数:")
     print("1. 快速测试 (3000次迭代)")
     print("2. 标准训练 (8000次迭代)")
@@ -617,21 +404,23 @@ def interactive_mode():
 
     iter_choice = input("请输入选择 (1-4, 默认2): ").strip()
     if iter_choice == '1':
-        iterations = 3000
+        return 3000
     elif iter_choice == '2':
-        iterations = 8000
+        return 8000
     elif iter_choice == '3':
-        iterations = 15000
+        return 15000
     elif iter_choice == '4':
         try:
-            iterations = int(input("请输入自定义迭代次数: "))
+            return int(input("请输入自定义迭代次数: "))
         except:
-            iterations = 8000
             print("输入无效，使用默认8000次迭代")
+            return 8000
     else:
-        iterations = 8000
+        return 8000
 
-    # 保存配置选择
+
+def get_save_config_input() -> Dict:
+    """获取保存配置输入"""
     print("\n请选择保存详细程度:")
     print("1. 简练版 (只保存核心结果)")
     print("2. 详细版 (保存完整分析)")
@@ -651,57 +440,13 @@ def interactive_mode():
     else:
         custom_config = {'learning_suggestions_level': 'detailed'}
 
-    # 是否保存结果
     save_choice = input("\n是否保存详细结果到文件? (y/n, 默认y): ").strip().lower()
     save_results = save_choice not in ['n', 'no', '否']
 
-    # 显示配置摘要
-    concepts = get_concept_set(concept_type)
-    print(f"\n📋 训练配置摘要:")
-    print(f"  语义模式: {semantic_mode}")
-    print(f"  训练模式: {mode}")
-    print(f"  概念集: {concept_type} ({len(concepts)}个概念)")
-    print(f"  迭代次数: {iterations}")
-    print(f"  保存详细程度: {custom_config.get('learning_suggestions_level', 'detailed')}")
-    print(f"  保存结果: {'是' if save_results else '否'}")
-    print("=" * 50)
-
-    # 确认开始
-    confirm = input("\n确认开始训练? (按Enter开始，输入q退出): ").strip()
-    if confirm.lower() in ['q', 'quit', 'exit']:
-        print("训练已取消")
-        return
-
-    # 执行训练
-    learning_profile = generate_random_learning_profile()
-
-    if mode == 'basic' or mode == 'all':
-        print("\n" + "=" * 50)
-        print("模式1: 基础认知训练")
-        print("=" * 50)
-        basic_results = run_basic_training(concepts, semantic_mode, iterations, save_results, custom_config)
-
-    if mode == 'ai' or mode == 'all':
-        print("\n" + "=" * 50)
-        print("模式2: AI优化训练")
-        print("=" * 50)
-        ai_results = run_ai_training(concepts, learning_profile, semantic_mode, iterations, save_results, custom_config)
-
-    if mode == 'branch' or mode == 'all':
-        print("\n" + "=" * 50)
-        print("模式3: 分支探索训练")
-        print("=" * 50)
-        branch_results = run_branch_training(concepts, learning_profile, semantic_mode, iterations, save_results,
-                                             custom_config)
-
-    if mode == 'hybrid' or mode == 'all':
-        print("\n" + "=" * 50)
-        print("模式4: AI-分支混合训练")
-        print("=" * 50)
-        hybrid_results = run_hybrid_training(concepts, learning_profile, semantic_mode, iterations, save_results,
-                                             custom_config)
-
-    print("\n🎉 所有训练完成！")
+    return {
+        'custom_config': custom_config,
+        'save_results': save_results
+    }
 
 
 def get_custom_save_config():
@@ -742,10 +487,18 @@ def get_custom_save_config():
 def direct_run(mode: str = 'basic', concept_type: str = 'enhanced',
                semantic_mode: str = 'chinese', iterations: int = 10000,
                save_results: bool = False):
-    """直接运行模式 - 修改保存调用"""
+    """直接运行模式 - 使用新的协调器"""
     print("🧠 认知教育系统 - 直接运行模式")
     print("=" * 50)
 
+    # 配置管理器设置
+    config_manager.set_training_mode(mode)
+    config_manager.set_semantic_mode(semantic_mode)
+    config_manager.set_concept_type(concept_type)
+    config_manager.set_iterations(iterations)
+
+    # 创建协调器
+    orchestrator = TrainingOrchestrator(config_manager)
     concepts = get_concept_set(concept_type)
     learning_profile = generate_random_learning_profile()
 
@@ -763,71 +516,125 @@ def direct_run(mode: str = 'basic', concept_type: str = 'enhanced',
         print("\n" + "=" * 50)
         print("模式1: 基础认知训练")
         print("=" * 50)
-        results['basic'] = run_basic_training(concepts, semantic_mode, iterations, save_results)
+        results['basic'] = orchestrator.run_training(
+            'basic', concepts, None, save_results
+        )
 
     if mode == 'ai' or mode == 'all':
         print("\n" + "=" * 50)
         print("模式2: AI优化训练")
         print("=" * 50)
-        results['ai'] = run_ai_training(concepts, learning_profile, semantic_mode, iterations, save_results)
+        results['ai'] = orchestrator.run_training(
+            'ai', concepts, learning_profile, save_results
+        )
 
     if mode == 'branch' or mode == 'all':
         print("\n" + "=" * 50)
         print("模式3: 分支探索训练")
         print("=" * 50)
-        results['branch'] = run_branch_training(concepts, learning_profile, semantic_mode, iterations, save_results)
+        results['branch'] = orchestrator.run_training(
+            'branch', concepts, learning_profile, save_results
+        )
 
     if mode == 'hybrid' or mode == 'all':
         print("\n" + "=" * 50)
         print("模式4: AI-分支混合训练")
         print("=" * 50)
-        results['hybrid'] = run_hybrid_training(concepts, learning_profile, semantic_mode, iterations, save_results)
+        results['hybrid'] = orchestrator.run_training(
+            'hybrid', concepts, learning_profile, save_results
+        )
 
     print("\n🎉 所有训练完成！")
     return results
 
 def main():
-    """主函数 - 支持命令行参数和直接运行"""
-    # 检查是否有命令行参数
-    import sys
+    """统一的主函数"""
     if len(sys.argv) > 1:
-        # 使用命令行参数
-        parser = argparse.ArgumentParser(description='认知教育系统')
-        parser.add_argument('--mode', type=str, choices=['basic', 'ai', 'branch', 'all'],
-                            default='basic', help='训练模式')
-        parser.add_argument('--iterations', type=int, default=10000, help='迭代次数')
-        parser.add_argument('--save', type=int, default=0, help='是否保存结果')
-        parser.add_argument('--concepts', type=str, default='enhanced',
-                            choices=['small', 'basic', 'enhanced', 'full'], help='概念集类型')
-
-        args = parser.parse_args()
-        direct_run(args.mode, args.concepts, args.iterations, bool(args.save))
+        run_command_line()
     else:
-        # 交互式模式
-        interactive_mode()
+        run_interactive_mode()
 
+
+def run_command_line():
+    """命令行模式"""
+    parser = argparse.ArgumentParser(description='认知教育系统')
+    parser.add_argument('--mode', type=str, choices=['basic', 'ai', 'branch', 'hybrid', 'all'],
+                        default='basic', help='训练模式')
+    parser.add_argument('--iterations', type=int, default=10000, help='迭代次数')
+    parser.add_argument('--save', type=int, default=0, help='是否保存结果')
+    parser.add_argument('--concepts', type=str, default='enhanced',
+                        choices=['small', 'basic', 'enhanced', 'full'], help='概念集类型')
+    parser.add_argument('--semantic', type=str, default='chinese',
+                        choices=['english', 'chinese', 'hybrid', 'adaptive'], help='语义模式')
+
+    args = parser.parse_args()
+
+    # 配置管理器设置
+    config_manager.set_training_mode(args.mode)
+    config_manager.set_semantic_mode(args.semantic)
+    config_manager.set_concept_type(args.concepts)
+    config_manager.set_iterations(args.iterations)
+
+    # 运行训练
+    orchestrator = TrainingOrchestrator(config_manager)
+    concepts = get_concept_set(args.concepts)
+    learning_profile = generate_random_learning_profile()
+
+    if args.mode == 'all':
+        results = {}
+        for mode in ['basic', 'ai', 'branch', 'hybrid']:
+            print(f"\n=== 运行 {mode} 模式 ===")
+            results[mode] = orchestrator.run_training(
+                mode, concepts, learning_profile, bool(args.save)
+            )
+    else:
+        results = orchestrator.run_training(
+            args.mode, concepts, learning_profile, bool(args.save)
+        )
+
+    return results
 
 # 直接运行示例函数
 # 更新快速测试函数，支持语义模式
 def quick_test(semantic_mode='chinese'):
-    """快速测试函数 - 在PyCharm中直接点击运行"""
-    return direct_run(mode='basic', concept_type='small',
-                     semantic_mode=semantic_mode, iterations=3000, save_results=False)
+    """快速测试函数"""
+    config_manager.set_training_mode('basic')
+    config_manager.set_semantic_mode(semantic_mode)
+    config_manager.set_concept_type('small')
+    config_manager.set_iterations(3000)
+
+    orchestrator = TrainingOrchestrator(config_manager)
+    concepts = get_concept_set('small')
+    return orchestrator.run_training('basic', concepts, save_results=False)
 
 def full_ai_training(semantic_mode='chinese'):
-    """完整的AI优化训练 - 在PyCharm中直接点击运行"""
-    return direct_run(mode='ai', concept_type='enhanced',
-                     semantic_mode=semantic_mode, iterations=15000, save_results=True)
+    """完整的AI优化训练"""
+    config_manager.set_training_mode('ai')
+    config_manager.set_semantic_mode(semantic_mode)
+    config_manager.set_concept_type('enhanced')
+    config_manager.set_iterations(15000)
+
+    orchestrator = TrainingOrchestrator(config_manager)
+    concepts = get_concept_set('enhanced')
+    learning_profile = generate_random_learning_profile()
+    return orchestrator.run_training('ai', concepts, learning_profile, save_results=True)
 
 
 def complete_comparison(semantic_mode='chinese', save_results=True, custom_config=None):
-    """完整对比测试 - 增强保存版本"""
+    """完整对比测试 - 使用新的协调器"""
     print("🧠 启动完整模式对比测试...")
+
+    # 配置管理器设置
+    config_manager.set_semantic_mode(semantic_mode)
+    config_manager.set_concept_type('enhanced')
+    config_manager.set_iterations(8000)
 
     # 更新配置
     if custom_config:
-        training_config.update_saving_config(**custom_config)
+        config_manager.update_saving_config(**custom_config)
 
+    # 创建协调器
+    orchestrator = TrainingOrchestrator(config_manager)
     concepts = get_concept_set('enhanced')
     learning_profile = generate_random_learning_profile()
 
@@ -837,54 +644,35 @@ def complete_comparison(semantic_mode='chinese', save_results=True, custom_confi
     print("\n" + "=" * 50)
     print("模式1: 基础认知训练")
     print("=" * 50)
-    all_results['basic'] = run_basic_training(
-        concepts=concepts,
-        semantic_mode=semantic_mode,
-        iterations=8000,
-        save_results=save_results,
-        custom_config=custom_config
+    all_results['basic'] = orchestrator.run_training(
+        'basic', concepts, None, save_results, custom_config
     )
 
     # 2. AI优化模式
     print("\n" + "=" * 50)
     print("模式2: AI优化训练")
     print("=" * 50)
-    all_results['ai'] = run_ai_training(
-        concepts=concepts,
-        learning_profile=learning_profile,
-        semantic_mode=semantic_mode,
-        iterations=8000,
-        save_results=save_results,
-        custom_config=custom_config
+    all_results['ai'] = orchestrator.run_training(
+        'ai', concepts, learning_profile, save_results, custom_config
     )
 
     # 3. 分支探索模式
     print("\n" + "=" * 50)
     print("模式3: 分支探索训练")
     print("=" * 50)
-    all_results['branch'] = run_branch_training(
-        concepts=concepts,
-        learning_profile=learning_profile,
-        semantic_mode=semantic_mode,
-        iterations=8000,
-        save_results=save_results,
-        custom_config=custom_config
+    all_results['branch'] = orchestrator.run_training(
+        'branch', concepts, learning_profile, save_results, custom_config
     )
 
     # 4. 混合模式
     print("\n" + "=" * 50)
     print("模式4: AI-分支混合训练")
     print("=" * 50)
-    all_results['hybrid'] = run_hybrid_training(
-        concepts=concepts,
-        learning_profile=learning_profile,
-        semantic_mode=semantic_mode,
-        iterations=8000,
-        save_results=save_results,
-        custom_config=custom_config
+    all_results['hybrid'] = orchestrator.run_training(
+        'hybrid', concepts, learning_profile, save_results, custom_config
     )
 
-    # 生成对比分析报告，传入save_results参数
+    # 生成对比分析报告
     comparison_df = generate_comparison_report(all_results, semantic_mode, save_results)
 
     # 添加额外分析
@@ -896,7 +684,6 @@ def complete_comparison(semantic_mode='chinese', save_results=True, custom_confi
         'comparison_df': comparison_df,
         'best_mode': comparison_df.loc[comparison_df['学习效率评分'].idxmax(), '训练模式']
     }
-
 
 def save_detailed_comparison_analysis(all_results: dict, semantic_mode: str, comparison_df: pd.DataFrame):
     """保存详细的对比分析"""
@@ -933,27 +720,32 @@ def save_detailed_comparison_analysis(all_results: dict, semantic_mode: str, com
     except Exception as e:
         print(f"⚠️ 保存详细对比分析时出错: {e}")
 
+
 def generate_comparison_report(all_results: dict, semantic_mode: str, save_results: bool = True):
-    """生成模式对比分析报告 - 修复保存问题"""
+    """生成模式对比分析报告 - 支持新的TrainingResult格式"""
     print("\n📊 训练模式对比分析报告")
     print("=" * 60)
 
     comparison_data = []
 
-    for mode, results in all_results.items():
-        # 提取关键指标
-        improvement = results.get('improvement', 0)
-        compression_count = len(results.get('compression_history', []))
-        migration_count = len(results.get('migration_history', []))
-        final_energy = results.get('final_energy', 0)
+    for mode, result in all_results.items():
+        # 从TrainingResult对象中提取数据
+        if hasattr(result, 'to_dict'):
+            result_data = result.to_dict()
+        else:
+            result_data = result
+
+        improvement = result_data.get('improvement', 0)
+        compression_count = len(result_data.get('compression_history', []))
+        migration_count = len(result_data.get('migration_history', []))
+        final_energy = result_data.get('energy_history', [0])[-1] if result_data.get('energy_history') else 0
 
         # 计算迁移多样性
         migration_diversity = 0
-        if 'migration_types' in results:
-            migration_diversity = len(results['migration_types'])
-        elif 'migration_history' in results:
+        migration_history = result_data.get('migration_history', [])
+        if migration_history:
             unique_migrations = set()
-            for migration in results['migration_history']:
+            for migration in migration_history:
                 key = (migration.get('principle_node', ''),
                        migration.get('from_node', ''),
                        migration.get('to_node', ''))
@@ -993,15 +785,20 @@ def generate_comparison_report(all_results: dict, semantic_mode: str, save_resul
 
                 # 添加详细分析
                 detailed_analysis = []
-                for mode, results in all_results.items():
+                for mode, result in all_results.items():
+                    if hasattr(result, 'to_dict'):
+                        result_data = result.to_dict()
+                    else:
+                        result_data = result
+
                     detailed_analysis.append({
                         '模式': mode.upper(),
                         '语义模式': semantic_mode,
-                        '关键优势': get_mode_strengths(mode, results),
+                        '关键优势': get_mode_strengths(mode, result_data),
                         '适用场景': get_mode_applications(mode),
                         '配置建议': get_mode_config_suggestions(mode),
-                        '最佳概念': get_top_concepts(results, 3),
-                        '核心原理': get_top_principles(results, 2)
+                        '最佳概念': get_top_concepts(result_data, 3),
+                        '核心原理': get_top_principles(result_data, 2)
                     })
 
                 pd.DataFrame(detailed_analysis).to_excel(writer, sheet_name='模式分析', index=False)
@@ -1017,7 +814,6 @@ def generate_comparison_report(all_results: dict, semantic_mode: str, save_resul
             print(f"⚠️ 保存对比报告时出错: {e}")
 
     return df_comparison
-
 
 
 
@@ -1318,7 +1114,7 @@ if __name__ == "__main__":
     # 4. 运行 complete_comparison() 进行对比测试
 
     # 默认使用交互式模式
-    interactive_mode()
+    main()
 
     # 或者取消注释下面一行使用快速测试
     # quick_test()

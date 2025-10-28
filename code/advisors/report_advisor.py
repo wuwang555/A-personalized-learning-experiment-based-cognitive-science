@@ -1,17 +1,7 @@
-import pandas as pd
-import numpy as np
-import json
-from typing import Dict, List
-import os
-from datetime import datetime
+from typing import Dict
+
 
 # 从 common_utils 导入公共函数
-from utils.common_utils import (
-    calculate_efficiency_score, get_mode_strengths, get_mode_config_suggestions,
-    get_mode_applications, get_top_concepts, get_top_principles,
-    generate_comparison_learning_summary, find_common_concepts,
-    get_mode_learning_tips, get_mode_selection_guide
-)
 class ReportAdvisor:
     """报告生成器 - 负责各种分析报告的生成"""
 
