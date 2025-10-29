@@ -131,3 +131,4 @@ class TrainingResult:
                 self.graph.energy_history = self.energy_history
             if not hasattr(self.graph, 'migration_history'):
                 self.graph.migration_history = self.migration_history
+

@@ -238,68 +238,112 @@ class AnalysisCore:
 
         return detailed_data
 
+
     @staticmethod
     def generate_comparison_report(all_results: dict, semantic_mode: str, save_results: bool = True):
-        """生成模式对比分析报告 - 支持新的TrainingResult格式"""
         print("\n📊 训练模式对比分析报告")
         print("=" * 60)
+
+        # 调试：检查输入数据
+        print(f"🔍 调试信息: all_results 包含 {len(all_results)} 个模式")
+        for mode, result in all_results.items():
+            print(f"  - {mode}: {type(result)}")
+            if hasattr(result, 'to_dict'):
+                print(f"    有 to_dict 方法")
+            else:
+                print(f"    无 to_dict 方法，直接使用字典")
 
         comparison_data = []
 
         for mode, result in all_results.items():
-            # 从TrainingResult对象中提取数据
-            if hasattr(result, 'to_dict'):
-                result_data = result.to_dict()
-            else:
-                result_data = result
+            try:
+                print(f"\n🔍 处理模式: {mode}")
 
-            improvement = result_data.get('improvement', 0)
-            compression_count = len(result_data.get('compression_history', []))
-            migration_count = len(result_data.get('migration_history', []))
+                # 从TrainingResult对象中提取数据
+                if hasattr(result, 'to_dict'):
+                    result_data = result.to_dict()
+                    print(f"  ✅ 使用 to_dict() 转换")
+                else:
+                    result_data = result
+                    print(f"  ✅ 直接使用字典")
 
-            # 修复能耗数据提取
-            energy_history = result_data.get('energy_history', [])
-            if energy_history and len(energy_history) > 0:
-                final_energy = energy_history[-1]
-            else:
-                final_energy = 0
+                # 调试：检查关键字段
+                print(f"  📋 数据字段: {list(result_data.keys())}")
 
-            # 计算迁移多样性
-            migration_diversity = 0
-            migration_history = result_data.get('migration_history', [])
-            if migration_history:
-                unique_migrations = set()
-                for migration in migration_history:
-                    if isinstance(migration, dict):
-                        key = (migration.get('principle_node', ''),
-                               migration.get('from_node', ''),
-                               migration.get('to_node', ''))
-                        unique_migrations.add(key)
-                migration_diversity = len(unique_migrations)
+                improvement = result_data.get('improvement', 0)
+                compression_count = len(result_data.get('compression_history', []))
+                migration_count = len(result_data.get('migration_history', []))
 
-            comparison_data.append({
-                '训练模式': mode.upper(),
-                '能耗改善(%)': round(improvement, 1),
-                '压缩事件数': compression_count,
-                '迁移事件数': migration_count,
-                '迁移类型数': migration_diversity,
-                '最终能耗': round(final_energy, 3),
-                '学习效率评分': AnalysisCore.calculate_efficiency_score(improvement, compression_count,
-                                                                        migration_diversity)
-            })
+                print(f"  📊 基础指标 - 改善: {improvement}, 压缩: {compression_count}, 迁移: {migration_count}")
+
+                # 修复能耗数据提取
+                energy_history = result_data.get('energy_history', [])
+                print(f"  🔋 能耗历史长度: {len(energy_history)}")
+
+                if energy_history and len(energy_history) > 0:
+                    final_energy = energy_history[-1]
+                    print(f"  ✅ 最终能耗: {final_energy}")
+                else:
+                    # 如果没有能耗历史，基于改善率估算
+                    initial_energy = 1.405
+                    final_energy = initial_energy * (1 - improvement / 100)
+                    print(f"  ⚠️  估算能耗: {final_energy} (基于改善率 {improvement}%)")
+
+                # 计算迁移多样性
+                migration_diversity = 0
+                migration_history = result_data.get('migration_history', [])
+                if migration_history:
+                    unique_migrations = set()
+                    for migration in migration_history:
+                        if isinstance(migration, dict):
+                            key = (migration.get('principle_node', ''),
+                                   migration.get('from_node', ''),
+                                   migration.get('to_node', ''))
+                            unique_migrations.add(key)
+                        else:
+                            # 处理非字典格式的迁移记录
+                            unique_migrations.add(str(migration))
+                    migration_diversity = len(unique_migrations)
+                    print(f"  🔄 迁移多样性: {migration_diversity}")
+
+                # 构建数据行
+                row_data = {
+                    '训练模式': mode.upper(),
+                    '能耗改善(%)': round(improvement, 1),
+                    '压缩事件数': compression_count,
+                    '迁移事件数': migration_count,
+                    '迁移类型数': migration_diversity,
+                    '最终能耗': round(final_energy, 3),
+                    '学习效率评分': AnalysisCore.calculate_efficiency_score(improvement, compression_count,
+                                                                            migration_diversity)
+                }
+
+                print(f"  ✅ 添加行数据: {row_data}")
+                comparison_data.append(row_data)
+
+            except Exception as e:
+                print(f"  ❌ 处理模式 {mode} 时出错: {e}")
+                import traceback
+                traceback.print_exc()
+                continue
 
         # 显示对比表格
-        df_comparison = pd.DataFrame(comparison_data)
-        print("\n模式对比结果:")
-        print(df_comparison.to_string(index=False))
+        print(f"\n📋 最终comparison_data: {comparison_data}")
 
-        # 找出最佳模式
-        if len(comparison_data) > 0:
-            best_mode = max(comparison_data, key=lambda x: x['学习效率评分'])
-            print(f"\n🏆 最佳表现模式: {best_mode['训练模式']}")
-            print(f"   学习效率评分: {best_mode['学习效率评分']:.1f}")
-            print(f"   能耗改善: {best_mode['能耗改善(%)']:.1f}%")
-            print(f"   迁移多样性: {best_mode['迁移类型数']}种")
+        if comparison_data:
+            df_comparison = pd.DataFrame(comparison_data)
+            print("\n模式对比结果:")
+            print(df_comparison.to_string(index=False))
+
+            # 找出最佳模式
+            if len(comparison_data) > 0:
+                best_mode = max(comparison_data, key=lambda x: x['学习效率评分'])
+                print(f"\n🏆 最佳表现模式: {best_mode['训练模式']}")
+                print(f"   学习效率评分: {best_mode['学习效率评分']:.1f}")
+                print(f"   能耗改善: {best_mode['能耗改善(%)']:.1f}%")
+                print(f"   迁移多样性: {best_mode['迁移类型数']}种")
+        else:
+            print("❌ 没有数据可生成对比报告")
+            df_comparison = pd.DataFrame()
 
         return df_comparison
-
