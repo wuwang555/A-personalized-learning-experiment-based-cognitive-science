@@ -1,0 +1,6 @@
+保存错误信息:
+时间: 2025-10-29 19:59:48
+错误类型: IndexError
+错误信息: At least one sheet must be visible
+训练模式: ai
+语义模式: adaptive

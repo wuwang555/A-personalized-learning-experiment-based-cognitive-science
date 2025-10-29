@@ -40,9 +40,9 @@ class InteractionHandler:
     def get_concept_type_input() -> str:
         """获取概念集类型输入"""
         print("\n请选择概念集规模:")
-        print("1. 小规模 (8个概念, 快速测试)")
+        print("1. 小规模 (8个概念)")
         print("2. 基础规模 (10个概念)")
-        print("3. 增强规模 (30个概念, 推荐)")
+        print("3. 增强规模 (30个概念)")
         print("4. 完整规模 (40+个概念)")
 
         concept_choice = input("请输入选择 (1-4, 默认3): ").strip()
