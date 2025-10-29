@@ -16,8 +16,10 @@ import optimizers
 import trainers
 import config
 import utils
+import advisors
+import unitary
 
-__all__ = ['core', 'optimizers', 'trainers', 'config', 'utils']
+__all__ = ['core', 'optimizers', 'trainers', 'config', 'utils', 'advisors', 'unitary']
 
 def get_version():
     """获取系统版本信息"""
@@ -29,18 +31,28 @@ def get_system_info():
         'name': 'Cognitive Education System',
         'version': __version__,
         'author': __author__,
-        'modules': ['core', 'optimizers', 'trainers', 'config', 'utils']
+        'modules': ['core', 'optimizers', 'trainers', 'config', 'utils', 'advisors', 'unitary'],
+        'description': '基于认知科学的个性化学习路径推荐系统'
     }
 
 print(f"""
 🧠 认知教育系统 v{__version__}
 ================================
 系统模块加载完成:
-• 核心模块 (core)
+• 核心算法模块 (core)
 • 优化器模块 (optimizers) 
 • 训练器模块 (trainers)
-• 配置模块 (config)
-• 工具模块 (utils)
+• 配置管理模块 (config)
+• 工具函数模块 (utils)
+• 建议系统模块 (advisors)
+• 统一工具模块 (unitary)
+
+主要功能:
+✓ 概念网络构建与分析
+✓ 能量最小化优化
+✓ 多模式训练 (基础/AI/分支/混合)
+✓ 个性化学习建议生成
+✓ 学习效率评估与报告
 
 开始您的认知学习之旅吧！
 """)

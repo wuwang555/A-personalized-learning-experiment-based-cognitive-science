@@ -4,11 +4,35 @@ import networkx as nx
 
 
 class BaseTrainer(ABC):
-    """训练器基础接口"""
+    """训练器基础接口 - 扩展版本"""
+
+    @property
+    @abstractmethod
+    def dataset(self):
+        """数据集属性"""
+        pass
+
+    @property
+    @abstractmethod
+    def energy_history(self) -> List[float]:
+        """能量历史"""
+        pass
+
+    @property
+    @abstractmethod
+    def compression_history(self) -> List[Dict]:
+        """压缩历史"""
+        pass
+
+    @property
+    @abstractmethod
+    def migration_history(self) -> List[Dict]:
+        """迁移历史"""
+        pass
 
     @abstractmethod
     def train(self, concepts: List[str], iterations: int, **kwargs) -> Dict[str, Any]:
-        """训练方法"""
+        """基础训练方法"""
         pass
 
     @abstractmethod
@@ -19,6 +43,36 @@ class BaseTrainer(ABC):
     @abstractmethod
     def get_training_results(self) -> Dict[str, Any]:
         """获取训练结果"""
+        pass
+
+
+# 新增：AI训练器专用接口
+class AITrainerInterface(BaseTrainer):
+    """AI训练器接口"""
+
+    @abstractmethod
+    def train_with_ai_optimization(self, concept_list: List[str], iterations: int = 10000) -> Dict:
+        """AI优化训练"""
+        pass
+
+
+# 新增：分支训练器专用接口
+class BranchTrainerInterface(BaseTrainer):
+    """分支训练器接口"""
+
+    @abstractmethod
+    def train_with_branch_exploration(self, concept_list: List[str], iterations: int = 10000) -> Dict:
+        """分支探索训练"""
+        pass
+
+
+# 新增：混合训练器专用接口
+class HybridTrainerInterface(BaseTrainer):
+    """混合训练器接口"""
+
+    @abstractmethod
+    def train_hybrid(self, concept_list: List[str], iterations: int = 15000) -> Dict:
+        """混合训练"""
         pass
 
 
@@ -77,4 +131,3 @@ class TrainingResult:
                 self.graph.energy_history = self.energy_history
             if not hasattr(self.graph, 'migration_history'):
                 self.graph.migration_history = self.migration_history
-

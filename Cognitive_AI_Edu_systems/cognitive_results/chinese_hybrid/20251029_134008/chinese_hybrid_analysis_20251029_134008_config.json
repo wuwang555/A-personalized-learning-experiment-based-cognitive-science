@@ -1,0 +1,12 @@
+{
+  "保存时间": "2025-10-29 13:40:08",
+  "训练模式": "hybrid",
+  "语义模式": "chinese",
+  "学习风格": {
+    "focus_strength": 0.2,
+    "exploration_tendency": 0.2,
+    "memory_persistence": 0.2,
+    "abstraction_ability": 0.2,
+    "cross_domain_facility": 0.2
+  }
+}
