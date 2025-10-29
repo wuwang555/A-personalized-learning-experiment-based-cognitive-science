@@ -67,10 +67,29 @@ class CognitiveDataSaver:
         print("✅ Advisor 实例已设置")
 
     def set_saving_config(self, config: dict):
-        """设置保存配置"""
+        """设置保存配置 - 确保所有参数正确传递"""
         self.saving_config.update(config)
+
+        # 确保关键参数有合理的默认值
+        defaults = {
+            'compression_ranking_count': 20,
+            'migration_ranking_count': 15,
+            'learning_plan_weeks': 6,
+            'learning_suggestions_level': 'detailed',
+            'include_practice_exercises': True,
+            'include_time_estimates': True
+        }
+
+        for key, default in defaults.items():
+            if key not in self.saving_config:
+                self.saving_config[key] = default
+
+        # 同步到报告生成器
         if self.report_generator:
             self.report_generator.saving_config = self.saving_config
+
+        print(f"✅ 保存配置已更新: compression_ranking_count={self.saving_config['compression_ranking_count']}, "
+              f"learning_plan_weeks={self.saving_config['learning_plan_weeks']}")
 
     def set_learning_templates(self, templates: dict):
         """设置学习模板"""
@@ -139,6 +158,44 @@ class CognitiveDataSaver:
                 print(f"❌ 学习建议保存尝试 {attempt + 1} 失败: {e}")
                 if attempt == max_retries - 1:  # 最后一次尝试
                     self._create_fallback_guide(base_path, str(e))
+
+    def _create_fallback_guide(self, base_path: str, error_msg: str):
+        """创建回退学习指南 - 当所有保存尝试都失败时使用"""
+        print(f"🔄 创建回退学习指南，错误: {error_msg}")
+
+        # 尝试创建最简单的文本指南
+        try:
+            txt_filename = f"{base_path}_fallback_learning_guide.txt"
+            with open(txt_filename, 'w', encoding='utf-8') as f:
+                f.write("学习指南（回退版本）\n")
+                f.write("=" * 50 + "\n")
+                f.write(f"生成时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
+                f.write(f"训练模式: {self.current_mode}\n")
+                f.write(f"语义模式: {self.semantic_mode}\n")
+                f.write(f"错误信息: {error_msg}\n\n")
+
+                f.write("基础学习建议:\n")
+                f.write("1. 按概念重要性顺序学习\n")
+                f.write("2. 注重概念间的联系和迁移\n")
+                f.write("3. 通过实际应用加深理解\n")
+                f.write("4. 定期复习巩固知识\n\n")
+
+                f.write("学习计划建议:\n")
+                f.write("- 第1-2周: 建立核心概念框架\n")
+                f.write("- 第3-4周: 深入学习关键原理\n")
+                f.write("- 第5-6周: 综合应用和实践\n\n")
+
+                f.write("如需详细学习指南，请重新运行训练并检查数据完整性。\n")
+
+            print(f"📝 回退学习指南已创建: {txt_filename}")
+
+            # 同时尝试创建最小化的Excel文件
+            self._create_minimal_excel_file(f"{base_path}_learning_guide.xlsx")
+
+        except Exception as e:
+            print(f"❌ 创建回退学习指南也失败: {e}")
+            # 最后的手段：创建一个标记文件
+            self._create_basic_success_file(base_path)
 
     def _create_basic_success_file(self, base_path: str):
         """创建基本成功标记文件"""
@@ -285,6 +342,158 @@ class CognitiveDataSaver:
             # 创建最基本的Excel文件避免错误
             self._create_minimal_excel_file(filename)
 
+    def _save_detailed_learning_guide(self, result: TrainingResult, concepts: List[str], base_path: str):
+        """保存详细学习指南 - 完整实现"""
+        filename = f"{base_path}_learning_guide.xlsx"
+
+        try:
+            with pd.ExcelWriter(filename, engine='openpyxl') as writer:
+                # 使用配置参数
+                ranking_count = self.saving_config.get('compression_ranking_count', 20)
+                plan_weeks = self.saving_config.get('learning_plan_weeks', 6)
+
+                # 1. 核心概念学习计划
+                compression_data = []
+                if 'compression_ranking' in result.additional_data and result.additional_data['compression_ranking']:
+                    for i, (concept, score, count, cohesion, diversity, type_diversity, strength) in enumerate(
+                            result.additional_data['compression_ranking'][:ranking_count]):
+                        study_time = self.calculate_study_time(
+                            len(result.compression_history), i, ranking_count
+                        )
+
+                        compression_data.append({
+                            '排名': i + 1,
+                            '核心概念': concept,
+                            '综合得分': round(score, 1),
+                            '压缩次数': count,
+                            '内聚性': round(cohesion, 3),
+                            '学习优先级': '高' if i < 3 else '中' if i < 8 else '低',
+                            '建议学习时间(分钟)': study_time['concept_study_minutes'],
+                            '建议学习周期(周)': min(plan_weeks, max(1, study_time['recommended_sessions'])),
+                            '学习建议': self._get_concept_learning_tips(concept, i),
+                            '关联练习': self._get_concept_practice(concept)
+                        })
+
+                    if compression_data:
+                        pd.DataFrame(compression_data).to_excel(writer, sheet_name='核心概念学习计划', index=False)
+                else:
+                    # 如果没有排名数据，从压缩历史中提取
+                    compression_data = self._extract_concepts_from_history(result.compression_history, ranking_count)
+                    if compression_data:
+                        pd.DataFrame(compression_data).to_excel(writer, sheet_name='核心概念学习计划', index=False)
+
+                # 2. 学习时间总规划
+                total_time = self._calculate_total_study_time(len(result.compression_history))
+
+                plan_data = [{
+                    '学习阶段': '基础掌握',
+                    '时间分配': f'第1-{max(2, plan_weeks // 3)}周',
+                    '重点内容': '核心概念和基本原理',
+                    '每周建议': f'{max(2, total_time // plan_weeks)}小时',
+                    '学习目标': '建立知识框架'
+                }, {
+                    '学习阶段': '深度理解',
+                    '时间分配': f'第{max(2, plan_weeks // 3) + 1}-{plan_weeks - 1}周',
+                    '重点内容': '概念关联和迁移应用',
+                    '每周建议': f'{max(3, total_time // plan_weeks)}小时',
+                    '学习目标': '形成知识网络'
+                }, {
+                    '学习阶段': '综合应用',
+                    '时间分配': f'第{plan_weeks}周',
+                    '重点内容': '综合练习和项目实践',
+                    '每周建议': f'{max(4, total_time // 2)}小时',
+                    '学习目标': '实际应用能力'
+                }]
+
+                pd.DataFrame(plan_data).to_excel(writer, sheet_name='学习时间规划', index=False)
+
+                # 3. 模式特定建议
+                mode_data = [{
+                    '建议类型': '模式优势',
+                    '内容': AnalysisCore.get_mode_strengths(self.current_mode, result.additional_data)
+                }, {
+                    '建议类型': '学习技巧',
+                    '内容': AnalysisCore.get_mode_learning_tips(self.current_mode)
+                }, {
+                    '建议类型': '适用场景',
+                    '内容': AnalysisCore.get_mode_applications(self.current_mode)
+                }]
+
+                pd.DataFrame(mode_data).to_excel(writer, sheet_name='模式学习建议', index=False)
+
+                # 4. 使用 LearningAdvisor 生成个性化计划
+                if self.learning_advisor and 'compression_ranking' in result.additional_data:
+                    try:
+                        learning_plan = self.learning_advisor.generate_personalized_plan(
+                            result.additional_data['compression_ranking'],
+                            result.additional_data.get('migration_ranking', [])
+                        )
+                        if learning_plan:
+                            pd.DataFrame(learning_plan).to_excel(writer, sheet_name='个性化学习计划', index=False)
+                    except Exception as e:
+                        print(f"⚠️ 生成个性化学习计划失败: {e}")
+
+            print(f"✅ 详细学习指南已保存: {filename}")
+
+        except Exception as e:
+            print(f"❌ 保存详细学习指南失败: {e}")
+            self._create_emergency_learning_guide(base_path, str(e))
+
+    def _extract_concepts_from_history(self, compression_history, max_count=20):
+        """从压缩历史中提取核心概念"""
+        if not compression_history:
+            return []
+
+        concept_counts = {}
+        for event in compression_history:
+            center = event.get('center')
+            if center:
+                concept_counts[center] = concept_counts.get(center, 0) + 1
+
+        # 按出现次数排序
+        sorted_concepts = sorted(concept_counts.items(), key=lambda x: x[1], reverse=True)[:max_count]
+
+        concept_data = []
+        for i, (concept, count) in enumerate(sorted_concepts):
+            study_time = self.calculate_study_time(len(compression_history), i, len(sorted_concepts))
+
+            concept_data.append({
+                '排名': i + 1,
+                '核心概念': concept,
+                '出现次数': count,
+                '学习优先级': '高' if i < 3 else '中' if i < 8 else '低',
+                '建议学习时间(分钟)': study_time['concept_study_minutes'],
+                '建议学习周期(周)': study_time['recommended_sessions'],
+                '学习建议': self._get_concept_learning_tips(concept, i),
+                '关联练习': self._get_concept_practice(concept)
+            })
+
+        return concept_data
+
+    def _get_concept_learning_tips(self, concept: str, rank: int) -> str:
+        """获取概念特定的学习建议"""
+        tips = {
+            0: "作为知识体系的基石，建议深度学习并建立多个应用场景",
+            1: "核心概念，建议结合实际应用场景学习，注重理解本质",
+            2: "重要概念，建议与其他概念建立联系，形成知识网络",
+            'default': "建议通过练习巩固理解，建立实际应用场景"
+        }
+        return tips.get(rank, tips['default'])
+
+    def _get_concept_practice(self, concept: str) -> str:
+        """获取概念练习建议"""
+        practices = {
+            '递归': "编写递归函数、分析递归树、理解递归边界条件",
+            '迭代': "实现迭代算法、分析收敛性、理解循环不变式",
+            '优化': "建立优化模型、应用优化算法、分析优化结果",
+            '抽象': "识别模式、提取特征、建立抽象模型",
+            '变换': "坐标系变换、数据格式转换、问题表示变换",
+            '系统思维': "系统分析、关系梳理、整体优化思考",
+            '知识迁移': "跨领域类比、原理应用、方法移植创新",
+            'default': "概念解释练习、实际应用案例、关联概念寻找"
+        }
+        return practices.get(concept, practices['default'])
+
     def _calculate_total_study_time(self, compression_count: int) -> int:
         """计算总学习时间"""
         base_minutes = 120  # 2小时基础时间
@@ -306,46 +515,6 @@ class CognitiveDataSaver:
             print(f"📝 已创建最小化学习指南: {filename}")
         except Exception as e:
             print(f"❌ 创建最小化文件失败: {e}")
-
-    def _save_detailed_learning_guide(self, result: TrainingResult, concepts: List[str], base_path: str):
-        """保存详细学习指南"""
-        filename = f"{base_path}_learning_guide.xlsx"
-
-        with pd.ExcelWriter(filename, engine='openpyxl') as writer:
-            # 使用 LearningAdvisor 生成详细建议
-            if self.learning_advisor and 'compression_ranking' in result.additional_data:
-                learning_plan = self.learning_advisor.generate_personalized_plan(
-                    result.additional_data['compression_ranking'],
-                    result.additional_data.get('migration_ranking', [])
-                )
-
-                if learning_plan:
-                    pd.DataFrame(learning_plan).to_excel(writer, sheet_name='个性化学习计划', index=False)
-
-            # 使用 EfficiencyAdvisor 生成效率建议
-            if self.efficiency_advisor:
-                efficiency_tips = self.efficiency_advisor.generate_efficiency_tips(
-                    self._create_trainer_proxy(result), result.graph
-                )
-                if efficiency_tips:
-                    pd.DataFrame(efficiency_tips).to_excel(writer, sheet_name='学习效率建议', index=False)
-
-    def _create_trainer_proxy(self, result: TrainingResult):
-        """创建训练器代理用于建议生成"""
-
-        class TrainerProxy:
-            def __init__(self, result):
-                self.compression_history = getattr(result, 'compression_history', [])
-                self.energy_history = getattr(result, 'energy_history', [])
-                self.migration_history = getattr(result, 'migration_history', [])
-
-                # 从 additional_data 中获取其他数据
-                if hasattr(result, 'additional_data'):
-                    for key, value in result.additional_data.items():
-                        if key.endswith('_history'):
-                            setattr(self, key, value)
-
-        return TrainerProxy(result)
 
     def calculate_study_time(self, iterations: int, concept_rank: int, total_concepts: int) -> Dict[str, Any]:
         """计算学习时间"""

@@ -75,9 +75,18 @@ class BranchEnhancedCognitiveTrainer:
                 self.migration_history.append(record)
 
     def _final_analysis(self, graph, initial_energy):
-        """最终分析"""
+        """最终分析 - 确保分析结果保存到返回数据中"""
         final_energy = self.model._calculate_network_energy(graph)
         total_improvement = ((initial_energy - final_energy) / initial_energy * 100)
+
+        # 🆕 修改：生成并捕获详细分析结果
+        print(f"\n🎯 概念压缩中心质量排名")
+        print("=" * 50)
+        compression_ranking = self._generate_compression_ranking(graph)
+
+        print(f"\n🌉 原理迁移模式统计分析")
+        print("=" * 50)
+        migration_ranking = self._generate_migration_ranking()
 
         # 分支表现统计
         branch_performance = {}
@@ -100,22 +109,36 @@ class BranchEnhancedCognitiveTrainer:
         print(f"  • 最终分支: {self.branch_optimizer.active_branch_id}")
         print(f"  • 总分支数: {len(self.branch_optimizer.branches)}")
 
-        # 显示分支排名
-        if branch_performance:
-            sorted_branches = sorted(branch_performance.items(),
-                                     key=lambda x: x[1]['fitness'], reverse=True)
-            print(f"\n🏆 分支表现排名:")
-            for i, (branch_id, data) in enumerate(sorted_branches[:3]):
-                print(f"  {i + 1}. {branch_id} ({data['direction']}): {data['fitness']:.3f}")
+        # 🆕 新增：显示排名数据
+        if compression_ranking:
+            print(f"\n🏆 核心概念排名 (前3):")
+            for i, (concept, score, count, cohesion, diversity, type_diversity, strength) in enumerate(
+                    compression_ranking[:3]):
+                print(f"  {i + 1}. {concept}: 得分{score:.1f}, 压缩{count}次")
+
+        if migration_ranking:
+            print(f"\n🌉 关键原理排名 (前2):")
+            for i, (principle, score, freq, efficiency, domain_span, duration) in enumerate(migration_ranking[:2]):
+                print(f"  {i + 1}. {principle}: 得分{score:.1f}, 频次{freq}次")
 
         return {
             'graph': graph,
             'improvement': total_improvement,
             'compression_history': self.compression_history,
             'migration_history': self.migration_history,
+            'energy_history': self.energy_history,
+            # 🆕 关键修复：确保包含详细分析结果
+            'compression_ranking': compression_ranking,
+            'migration_ranking': migration_ranking,
             'branch_switch_log': self.branch_switch_log,
             'branch_performance': branch_performance,
-            'final_branch': self.branch_optimizer.active_branch_id
+            'final_branch': self.branch_optimizer.active_branch_id,
+            'branch_data': {
+                'branches': branch_performance,
+                'switch_log': self.branch_switch_log,
+                'compression_ranking': compression_ranking,
+                'migration_ranking': migration_ranking
+            }
         }
 
     def train_with_branch_exploration(self, concept_list: List[str], iterations: int = 10000):
@@ -272,3 +295,147 @@ class BranchEnhancedCognitiveTrainer:
         print(f"  迁移类型={unique_migrations}, 分支={current_branch.branch_id}")
         print(f"  分支方向={current_branch.exploration_direction}")
         print(f"  总分支数={len(self.branch_optimizer.branches)}")
+
+
+    def _generate_compression_ranking(self, graph):
+        """生成压缩中心排名 - 类似混合训练器的实现"""
+        if not self.compression_history:
+            return []
+
+        compression_quality = {}
+        for event in self.compression_history:
+            center = event.get('center', '')
+            if not center:
+                continue
+
+            cohesion = event.get('cohesion', 0.5)
+            compression_score = event.get('compression_score', 0.5)
+            compression_strength = event.get('compression_strength', 0.5)
+            cluster_type = event.get('cluster_type', 'unknown')
+
+            if center not in compression_quality:
+                compression_quality[center] = {
+                    'count': 0,
+                    'total_cohesion': 0,
+                    'total_score': 0,
+                    'total_strength': 0,
+                    'iterations': [],
+                    'cluster_types': set(),
+                    'related_nodes_sets': []
+                }
+
+            compression_quality[center]['count'] += 1
+            compression_quality[center]['total_cohesion'] += cohesion
+            compression_quality[center]['total_score'] += compression_score
+            compression_quality[center]['total_strength'] += compression_strength
+            compression_quality[center]['iterations'].append(event.get('iteration', 0))
+            compression_quality[center]['cluster_types'].add(cluster_type)
+
+            related_nodes = tuple(sorted(event.get('related_nodes', [])))
+            if related_nodes not in compression_quality[center]['related_nodes_sets']:
+                compression_quality[center]['related_nodes_sets'].append(related_nodes)
+
+        # 计算综合得分
+        center_scores = []
+        for center, data in compression_quality.items():
+            if data['count'] > 0:
+                avg_cohesion = data['total_cohesion'] / data['count']
+                avg_score = data['total_score'] / data['count']
+                avg_strength = data['total_strength'] / data['count']
+            else:
+                continue
+
+            # 计算稳定性
+            iterations = data['iterations']
+            if len(iterations) > 1:
+                time_spread = max(iterations) - min(iterations)
+                total_iterations = max(self.branch_optimizer.iteration_count, 1)
+                stability = min(1.0, time_spread / total_iterations * 2)
+            else:
+                stability = 0.2
+
+            # 计算多样性
+            diversity = len(data['related_nodes_sets']) / max(1, data['count'])
+            type_diversity = len(data['cluster_types'])
+
+            # 综合得分
+            base_score = data['count'] * avg_score * avg_strength
+            quality_bonus = avg_cohesion * 2 + diversity * 1.5 + type_diversity * 1.2
+            stability_factor = stability * 1.5
+
+            score = base_score * (1 + quality_bonus) * stability_factor
+
+            center_scores.append((center, score, data['count'], avg_cohesion, diversity, type_diversity, avg_strength))
+
+        # 按综合得分排序
+        center_scores.sort(key=lambda x: x[1], reverse=True)
+        return center_scores
+
+    def _generate_migration_ranking(self):
+        """生成迁移模式排名 - 类似混合训练器的实现"""
+        if not self.migration_history:
+            return []
+
+        # 统计迁移类型
+        migration_types = {}
+        for migration in self.migration_history:
+            key = (migration['principle_node'], migration['from_node'], migration['to_node'])
+            if key not in migration_types:
+                migration_types[key] = {
+                    'principle_node': migration['principle_node'],
+                    'from_node': migration['from_node'],
+                    'to_node': migration['to_node'],
+                    'count': 0,
+                    'total_efficiency': 0.0,
+                    'total_domain_span': 0.0,
+                    'first_detection': migration['iteration'],
+                    'last_detection': migration['iteration']
+                }
+            migration_types[key]['count'] += 1
+            migration_types[key]['total_efficiency'] += migration['efficiency']
+            migration_types[key]['total_domain_span'] += migration['domain_span']
+            migration_types[key]['last_detection'] = migration['iteration']
+
+        # 转换为列表并计算平均指标
+        migration_list = []
+        for key, data in migration_types.items():
+            avg_efficiency = data['total_efficiency'] / data['count']
+            avg_domain_span = data['total_domain_span'] / data['count']
+
+            migration_list.append({
+                'principle_node': data['principle_node'],
+                'from_node': data['from_node'],
+                'to_node': data['to_node'],
+                'count': data['count'],
+                'avg_efficiency': avg_efficiency,
+                'avg_domain_span': avg_domain_span,
+                'first_detection': data['first_detection'],
+                'last_detection': data['last_detection'],
+                'duration': data['last_detection'] - data['first_detection']
+            })
+
+        # 按出现次数排序
+        migration_list.sort(key=lambda x: x['count'], reverse=True)
+
+        # 计算综合得分
+        principle_scores = []
+        for migration in migration_list:
+            # 计算综合得分
+            frequency_score = min(1.0, migration['count'] / 10)
+            efficiency_score = migration['avg_efficiency']
+            span_score = migration['avg_domain_span'] / 3.0
+
+            score = (frequency_score * 0.4 +
+                     efficiency_score * 0.4 +
+                     span_score * 0.2) * 100
+
+            principle_scores.append((
+                migration['principle_node'],
+                score,
+                migration['count'],
+                migration['avg_efficiency'],
+                migration['avg_domain_span'],
+                migration['duration']
+            ))
+
+        return principle_scores

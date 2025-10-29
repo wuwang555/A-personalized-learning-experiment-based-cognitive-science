@@ -299,41 +299,29 @@ class HybridCognitiveTrainer:
             print(f"分支管理错误: {e}")
 
     def _enhanced_final_analysis(self, graph, initial_energy, concepts):
-        """增强的最终分析 - 添加详细报告"""
+        """增强的最终分析 - 确保分析结果保存到返回数据中"""
         final_energy = self.model._calculate_network_energy(graph)
         total_improvement = ((initial_energy - final_energy) / initial_energy * 100)
+
+        # 🆕 修改：捕获详细分析结果
+        print(f"\n🌉 原理迁移模式统计分析")
+        print("=" * 50)
+        migration_ranking = self._report_detailed_migration_analysis()
+
+        print(f"\n🎯 概念压缩中心质量排名")
+        print("=" * 50)
+        compression_ranking = self._report_detailed_compression_analysis(graph)
 
         print(f"\n🎉 混合训练完成!")
         print("=" * 60)
         print(f"最终结果:")
         print(f"  • 能耗改善: {total_improvement:.1f}%")
-        print(f"  • 最终能耗: {final_energy:.3f}")
         print(f"  • 压缩事件: {len(self.compression_history)}")
         print(f"  • 迁移事件: {len(self.migration_history)}")
         print(f"  • 模式切换: {len(self.mode_switch_log)}次")
 
-        # 🆕 新增：详细迁移类型分析（类似模式2）
-        self._report_detailed_migration_analysis()
-
-        # 🆕 新增：详细压缩质量分析（类似模式2）
-        self._report_detailed_compression_analysis(graph)
-
         # 🆕 新增：混合模式特有分析
-        self._report_hybrid_specific_analysis()
-
-        # 原有的模式切换分析
-        if self.mode_switch_log:
-            print(f"\n🔄 模式切换分析:")
-            ai_phases = len([s for s in self.mode_switch_log if s['to_mode'] == 'ai'])
-            branch_phases = len([s for s in self.mode_switch_log if s['to_mode'] == 'branch'])
-            print(f"  AI阶段: {ai_phases}次, 分支阶段: {branch_phases}次")
-
-            for i, switch in enumerate(self.mode_switch_log[-3:]):
-                print(f"  {i + 1}. 迭代{switch['iteration']}: {switch['from_mode']}→{switch['to_mode']}")
-                print(f"     原因: {switch['reason']}")
-
-        # 🆕 新增：生成个性化学习建议
-        self._generate_hybrid_learning_suggestions(graph, concepts)
+        hybrid_analysis = self._report_hybrid_specific_analysis()
 
         return {
             'graph': graph,
@@ -343,7 +331,18 @@ class HybridCognitiveTrainer:
             'switch_log': self.mode_switch_log,
             'energy_history': self.energy_history,
             'compression_history': self.compression_history,
-            'migration_history': self.migration_history
+            'migration_history': self.migration_history,
+            # 🆕 关键修复：确保包含详细分析结果
+            'compression_ranking': compression_ranking or [],
+            'migration_ranking': migration_ranking or [],
+            'hybrid_analysis': hybrid_analysis,
+            'learning_profile': self.learning_profile,
+            'training_mode': 'hybrid',
+            'hybrid_data': {
+                'mode_switch_log': self.mode_switch_log,
+                'compression_ranking': compression_ranking or [],
+                'migration_ranking': migration_ranking or []
+            }
         }
 
     def _report_detailed_migration_analysis(self):
@@ -543,28 +542,42 @@ class HybridCognitiveTrainer:
         return center_scores
 
     def _report_hybrid_specific_analysis(self):
-        """混合模式特有分析"""
-        print(f"\n🔀 混合模式特有分析")
-        print("=" * 50)
+        """混合模式特有分析 - 返回分析数据而不只是打印"""
+        analysis_data = {}
 
         # 分析各模式的性能
         ai_compressions = [c for c in self.compression_history if c.get('active_mode') == 'ai']
         branch_compressions = [c for c in self.compression_history if c.get('active_mode') == 'branch']
-
         ai_migrations = [m for m in self.migration_history if m.get('active_mode') == 'ai']
         branch_migrations = [m for m in self.migration_history if m.get('active_mode') == 'branch']
 
-        print(f"  • AI阶段贡献: {len(ai_compressions)}次压缩, {len(ai_migrations)}次迁移")
-        print(f"  • 分支阶段贡献: {len(branch_compressions)}次压缩, {len(branch_migrations)}次迁移")
+        analysis_data['phase_contributions'] = {
+            'ai_compressions': len(ai_compressions),
+            'branch_compressions': len(branch_compressions),
+            'ai_migrations': len(ai_migrations),
+            'branch_migrations': len(branch_migrations)
+        }
 
         # 分析切换效果
         if len(self.mode_switch_log) >= 2:
-            print(f"  • 模式切换频率: 平均每{self.iteration_count / len(self.mode_switch_log):.0f}次迭代切换一次")
+            avg_switch_interval = self.iteration_count / len(self.mode_switch_log)
+            analysis_data['switch_analysis'] = {
+                'total_switches': len(self.mode_switch_log),
+                'avg_switch_interval': round(avg_switch_interval),
+                'ai_to_branch': len([s for s in self.mode_switch_log if s.get('to_mode') == 'branch']),
+                'branch_to_ai': len([s for s in self.mode_switch_log if s.get('to_mode') == 'ai'])
+            }
 
         # 分析学习效率
         if len(self.energy_history) > 100:
             recent_improvement = (self.energy_history[0] - self.energy_history[-1]) / self.energy_history[0]
-            print(f"  • 总体学习效率: {recent_improvement * 100:.1f}%")
+            analysis_data['efficiency_analysis'] = {
+                'overall_improvement_percent': round(recent_improvement * 100, 1),
+                'final_energy': self.energy_history[-1],
+                'initial_energy': self.energy_history[0]
+            }
+
+        return analysis_data
 
     def _generate_hybrid_learning_suggestions(self, graph, concepts):
         """生成混合模式专属的学习建议"""
