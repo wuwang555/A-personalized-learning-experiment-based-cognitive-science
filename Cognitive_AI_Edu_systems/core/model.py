@@ -37,14 +37,14 @@ class EnergyMinimizationModel:
 
         # 迁移检测参数 - 大幅降低阈值促进迁移发现
         self.migration_thresholds = {
-            'min_path_length': 3,
+            'min_path_length': 2,
             'max_path_length': 10,
-            'efficiency_threshold': 0.08,  # 从0.15大幅降低到0.08
-            'min_domain_span': 1.0,  # 从1.2降低到1.0
-            'principle_node_quality_threshold': 0.15,  # 从0.25降低到0.15
-            'migration_cooldown': 20,  # 从50大幅降低到20
+            'efficiency_threshold': 0.05,  # 从0.15大幅降低到0.08
+            'min_domain_span': 0.8,  # 从1.2降低到1.0
+            'principle_node_quality_threshold': 0.10,  # 从0.25降低到0.15
+            'migration_cooldown': 15,  # 从50大幅降低到20
             'min_migration_count': 1,  # 从2降低到1
-            'max_migrations_per_iteration': 15  # 从5大幅增加到15
+            'max_migrations_per_iteration': 20  # 从5大幅增加到15
         }
 
         # 新增：迁移类型统计字典
@@ -203,8 +203,9 @@ class EnergyMinimizationModel:
         """严格的高质量原理节点判断"""
         # 核心原理关键词（精确匹配）
         core_principle_keywords = {
-            '优化', '递归', '迭代', '抽象', '归纳', '建模',
-            '反馈', '系统', '对称', '变换', '模式识别'
+            '优化', '递归', '迭代', '抽象', '归纳', '建模', '反馈', '系统',
+            '对称', '变换', '模式识别', '分析', '综合', '概括', '推理',
+            '前', '后', '上', '下', '变', '化', '流', '分', '合', '交', '并'
         }
 
         # 1. 名称必须明确匹配核心原理词
@@ -764,4 +765,64 @@ class EnergyMinimizationModel:
 
         energies = [graph[u][v]['weight'] for u, v in graph.edges()]
         return np.mean(energies)
+
+    def _calculate_enhanced_similarity(self, concept1_data: Dict, concept2_data: Dict) -> float:
+        """增强的相似度计算 - 结合多种方法"""
+        # 1. 基础相似度计算
+        keyword_sim = self._calculate_keyword_similarity(concept1_data, concept2_data)
+        meta_sim = self._calculate_meta_similarity(concept1_data, concept2_data)
+        domain_sim = self._calculate_domain_similarity(concept1_data, concept2_data)
+        semantic_depth_sim = self._calculate_semantic_depth_similarity(concept1_data, concept2_data)
+
+        # 使用配置的权重组合
+        weights = self.similarity_config['enhanced_weights']
+        combined_sim = (keyword_sim * weights['keyword_similarity'] +
+                        meta_sim * weights['meta_structure_similarity'] +
+                        domain_sim * weights['domain_similarity'] +
+                        semantic_depth_sim * weights['semantic_depth_similarity'])
+
+        # 2. 应用迁移增强（新增）
+        concept1_name = list(concept1_data.keys())[0] if concept1_data else ""
+        concept2_name = list(concept2_data.keys())[0] if concept2_data else ""
+
+        migration_enhanced_sim = self._apply_migration_enhancement(concept1_name, concept2_name, combined_sim)
+
+        # 3. 中文元概念增强
+        if self.similarity_config['chinese_meta_boost']['enabled']:
+            chinese_boost = self._calculate_chinese_meta_boost(concept1_data, concept2_data)
+            if chinese_boost > 0:
+                migration_enhanced_sim = min(1.0, migration_enhanced_sim * chinese_boost)
+
+        return min(1.0, migration_enhanced_sim)
+
+    def _apply_migration_enhancement(self, concept1: str, concept2: str, base_similarity: float) -> float:
+        """应用迁移增强"""
+        # 检查是否是跨领域的概念对
+        domain1 = self._get_concept_domain(concept1)
+        domain2 = self._get_concept_domain(concept2)
+
+        if domain1 != domain2 and domain1 != "other" and domain2 != "other":
+            # 跨领域概念对，给予迁移奖励
+            migration_bonus = 0.15
+            enhanced = min(1.0, base_similarity + migration_bonus)
+            return enhanced
+
+        return base_similarity
+
+    def _get_concept_domain(self, concept: str) -> str:
+        """获取概念领域（简化版本）"""
+        # 这里需要访问数据加载器的领域信息
+        # 在实际实现中，应该通过数据加载器获取
+        math_keywords = ['数学', '微积分', '代数', '几何', '概率', '统计']
+        cs_keywords = ['程序', '算法', '数据', '网络', '系统', '软件']
+        ai_keywords = ['学习', '智能', '神经', '识别', '处理']
+
+        if any(keyword in concept for keyword in math_keywords):
+            return "math"
+        elif any(keyword in concept for keyword in cs_keywords):
+            return "cs"
+        elif any(keyword in concept for keyword in ai_keywords):
+            return "ai"
+        else:
+            return "other"
 

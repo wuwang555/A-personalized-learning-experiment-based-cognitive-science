@@ -404,7 +404,7 @@ class CognitiveGraphDataset:
         words = jieba.cut(text)
         stop_words = {'的', '是', '在', '和', '与', '或', '等', '这个', '那个', '一种',
                       '研究', '包括', '通过', '给定', '任何', '两个', '某种', '一个',
-                      '各种', '不同', '重要', '主要', '基本', '具有', '进行',',',';','.'}
+                      '各种', '不同', '重要', '主要', '基本', '具有', '进行', ',', ';', '.'}
 
         filtered_words = [
             word for word in words
@@ -416,14 +416,56 @@ class CognitiveGraphDataset:
         for word in filtered_words:
             word_freq[word] = word_freq.get(word, 0) + 1
 
-        # 领域特定词权重提升
-        domain_boost_words = {'认知', '记忆', '学习', '神经', '智能', '网络'}
+        # 动态提取领域特定词权重提升
+        domain_boost_words = self._extract_domain_keywords()
         for word in domain_boost_words:
             if word in word_freq:
                 word_freq[word] = word_freq[word] * 1.5
 
         sorted_words = sorted(word_freq.items(), key=lambda x: x[1], reverse=True)
         return [word for word, freq in sorted_words[:top_k]]
+
+    def _extract_domain_keywords(self) -> set:
+        """从概念定义中提取领域关键词"""
+        try:
+            domain_keywords = set()
+
+            # 从概念定义中提取高频专业词汇
+            all_definitions = " ".join(self.concept_definitions.values())
+            words = jieba.cut(all_definitions)
+
+            # 过滤停用词后的词汇统计
+            word_freq = {}
+            for word in words:
+                if len(word) > 1 and word not in self._get_stop_words():
+                    word_freq[word] = word_freq.get(word, 0) + 1
+
+            # 选择高频词作为领域关键词
+            sorted_words = sorted(word_freq.items(), key=lambda x: x[1], reverse=True)
+            for word, freq in sorted_words[:50]:  # 取前50个高频词
+                if freq > 5:  # 降低频率阈值
+                    domain_keywords.add(word)
+
+            # 添加一些固定的核心领域词作为回退
+            core_domain_words = {
+                '算法', '数据', '网络', '系统', '模型', '学习', '分析', '设计',
+                '原理', '技术', '开发', '应用', '计算', '编程', '优化', '处理',
+                '数学', '物理', '认知', '记忆', '神经', '智能'
+            }
+            domain_keywords.update(core_domain_words)
+
+            return domain_keywords
+
+        except Exception as e:
+            print(f"⚠️ 领域关键词提取失败，使用回退关键词: {e}")
+            # 回退到硬编码的关键词
+            return {'认知', '记忆', '学习', '神经', '智能', '网络', '算法', '数据'}
+
+    def _get_stop_words(self) -> set:
+        """获取停用词表"""
+        return {'的', '是', '在', '和', '与', '或', '等', '这个', '那个', '一种',
+                '研究', '包括', '通过', '给定', '任何', '两个', '某种', '一个',
+                '各种', '不同', '重要', '主要', '基本', '具有', '进行'}
 
     def get_concept_domain(self, concept: str) -> str:
         """获取概念领域"""
@@ -680,23 +722,50 @@ class CognitiveGraphDataset:
     def _analyze_cognitive_feature_match(self, concept: str, definition: str) -> float:
         """分析认知特征匹配度"""
         match_score = 0.0
-        for category, keywords in self.chinese_semantic_enhancement['cognitive_keywords'].items():
-            for keyword in keywords:
+
+        # 确保 chinese_semantic_enhancement 存在且包含 cognitive_keywords
+        if hasattr(self, 'chinese_semantic_enhancement') and self.chinese_semantic_enhancement:
+            cognitive_keywords = self.chinese_semantic_enhancement.get('cognitive_keywords', {})
+            for category, keywords in cognitive_keywords.items():
+                for keyword in keywords:
+                    if keyword in definition:
+                        match_score += 0.1
+                    if keyword == concept:
+                        match_score += 0.3
+        else:
+            # 回退到硬编码的关键词
+            fallback_keywords = ['抽象', '归纳', '演绎', '推理', '分析', '综合', '概括',
+                                 '记忆', '理解', '应用', '评价', '创造', '迁移']
+            for keyword in fallback_keywords:
                 if keyword in definition:
                     match_score += 0.1
                 if keyword == concept:
                     match_score += 0.3
+
         return min(1.0, match_score)
 
     def _analyze_education_relevance(self, concept: str, definition: str) -> float:
         """分析教育领域相关性"""
         relevance_score = 0.0
-        for category, terms in self.chinese_semantic_enhancement['education_terms'].items():
-            for term in terms:
+
+        if hasattr(self, 'chinese_semantic_enhancement') and self.chinese_semantic_enhancement:
+            education_terms = self.chinese_semantic_enhancement.get('education_terms', {})
+            for category, terms in education_terms.items():
+                for term in terms:
+                    if term in definition:
+                        relevance_score += 0.15
+                    if term == concept:
+                        relevance_score += 0.4
+        else:
+            # 回退到硬编码的教育术语
+            fallback_terms = ['启发式', '探究式', '合作学习', '项目学习', '翻转课堂',
+                              '行为主义', '认知主义', '建构主义', '知识', '技能', '过程']
+            for term in fallback_terms:
                 if term in definition:
                     relevance_score += 0.15
                 if term == concept:
                     relevance_score += 0.4
+
         return min(1.0, relevance_score)
 
     def _analyze_metacognitive_features(self, definition: str) -> Dict:
@@ -705,12 +774,23 @@ class CognitiveGraphDataset:
         words = jieba.cut(definition)
         word_list = list(words)
 
-        for category, processes in self.chinese_semantic_enhancement['metacognitive_terms'].items():
+        if hasattr(self, 'chinese_semantic_enhancement') and self.chinese_semantic_enhancement:
+            metacognitive_terms = self.chinese_semantic_enhancement.get('metacognitive_terms', {})
+            for category, processes in metacognitive_terms.items():
+                process_score = 0.0
+                for process in processes:
+                    if any(word in process for word in word_list):
+                        process_score += 0.2
+                metacognitive_scores[f'metacognitive_{category}'] = min(1.0, process_score)
+        else:
+            # 回退到硬编码的元认知术语
+            fallback_processes = ['目标设定', '策略选择', '时间管理', '过程检查',
+                                  '进度评估', '效果判断', '经验总结', '方法改变']
             process_score = 0.0
-            for process in processes:
+            for process in fallback_processes:
                 if any(word in process for word in word_list):
                     process_score += 0.2
-            metacognitive_scores[f'metacognitive_{category}'] = min(1.0, process_score)
+            metacognitive_scores['metacognitive_general'] = min(1.0, process_score)
 
         return metacognitive_scores
 
@@ -843,3 +923,71 @@ class CognitiveGraphDataset:
         # 抽象层次越接近，相似度越高
         level_diff = abs(level1 - level2)
         return max(0.0, 1.0 - level_diff * 2)
+
+    def _enhance_migration_similarity(self, concept1: str, concept2: str, base_similarity: float) -> float:
+        """基于中文元结构增强迁移相似度"""
+        # 检查概念是否共享中文元概念
+        shared_meta_concepts = self._find_shared_meta_concepts(concept1, concept2)
+
+        if shared_meta_concepts:
+            # 如果有共享的元概念，显著提升相似度
+            meta_boost = len(shared_meta_concepts) * 0.15
+            enhanced_similarity = min(1.0, base_similarity + meta_boost)
+            return enhanced_similarity
+
+        # 检查概念定义中是否包含相同的中文元概念
+        definition_meta_overlap = self._check_definition_meta_overlap(concept1, concept2)
+        if definition_meta_overlap > 0:
+            definition_boost = definition_meta_overlap * 0.1
+            enhanced_similarity = min(1.0, base_similarity + definition_boost)
+            return enhanced_similarity
+
+        return base_similarity
+
+    def _find_shared_meta_concepts(self, concept1: str, concept2: str) -> List[str]:
+        """查找两个概念共享的中文元概念"""
+        shared_concepts = []
+
+        # 检查概念名称中直接包含的中文元概念
+        for category, data in self.chinese_meta_structure_map.items():
+            meta_concepts = data['concepts']
+            concept1_metas = [mc for mc in meta_concepts if mc in concept1]
+            concept2_metas = [mc for mc in meta_concepts if mc in concept2]
+
+            shared = set(concept1_metas) & set(concept2_metas)
+            shared_concepts.extend(list(shared))
+
+        return shared_concepts
+
+    def _check_definition_meta_overlap(self, concept1: str, concept2: str) -> float:
+        """检查概念定义中的中文元概念重叠度"""
+        if concept1 not in self.concept_definitions or concept2 not in self.concept_definitions:
+            return 0.0
+
+        def1 = self.concept_definitions[concept1]
+        def2 = self.concept_definitions[concept2]
+
+        # 提取定义中的中文元概念
+        def1_metas = self._extract_meta_concepts_from_text(def1)
+        def2_metas = self._extract_meta_concepts_from_text(def2)
+
+        if not def1_metas or not def2_metas:
+            return 0.0
+
+        # 计算Jaccard相似度
+        intersection = len(set(def1_metas) & set(def2_metas))
+        union = len(set(def1_metas) | set(def2_metas))
+
+        return intersection / union if union > 0 else 0.0
+
+    def _extract_meta_concepts_from_text(self, text: str) -> List[str]:
+        """从文本中提取中文元概念"""
+        found_metas = []
+
+        for category, data in self.chinese_meta_structure_map.items():
+            meta_concepts = data['concepts']
+            for meta_concept in meta_concepts:
+                if meta_concept in text:
+                    found_metas.append(meta_concept)
+
+        return found_metas

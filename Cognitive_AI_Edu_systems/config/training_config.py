@@ -28,7 +28,11 @@ CROSS_DOMAIN_PREFERENCES = {
     'math_to_cognitive': 0.7,      # 数学到认知科学的偏好
     'principles_to_all': 0.8,      # 原理到所有领域的偏好
     'ai_to_neuroscience': 0.65,    # AI到神经科学的偏好
-    'philosophy_to_cognitive': 0.75 # 哲学到认知科学的偏好
+    'philosophy_to_cognitive': 0.75, # 哲学到认知科学的偏好
+    'math_to_cs': 0.8,  # 数学到计算机科学的连接偏好
+    'cs_to_ai': 0.9,  # 计算机科学到AI的连接偏好
+    'ai_to_engineering': 0.7,  # AI到工程应用的偏好
+    'general_to_professional': 0.6  # 通识教育到专业课程的偏好
 }
 
 # ========== 认知状态配置 ==========

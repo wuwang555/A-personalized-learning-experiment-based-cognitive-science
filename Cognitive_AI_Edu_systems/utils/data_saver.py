@@ -33,8 +33,8 @@ class CognitiveDataSaver:
             'include_practice_exercises': True,
             'include_time_estimates': True,
             'time_mapping': {'iterations_per_minute': 50, 'base_study_time': 120},
-            'compression_ranking_count': 20,
-            'migration_ranking_count': 15,
+            'compression_ranking_count': 100,
+            'migration_ranking_count': 100,
             'strong_connections_count': 6,
             'learning_plan_weeks': 6
         }
@@ -72,8 +72,8 @@ class CognitiveDataSaver:
 
         # 确保关键参数有合理的默认值
         defaults = {
-            'compression_ranking_count': 20,
-            'migration_ranking_count': 15,
+            'compression_ranking_count': 100,
+            'migration_ranking_count': 100,
             'learning_plan_weeks': 6,
             'learning_suggestions_level': 'detailed',
             'include_practice_exercises': True,
