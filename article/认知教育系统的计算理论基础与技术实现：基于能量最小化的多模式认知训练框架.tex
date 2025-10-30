@@ -6,6 +6,7 @@
 \usepackage{multirow}
 \usepackage{algorithm}
 \usepackage{algorithmicx}
+\usepackage{algpseudocode}
 \usepackage{enumitem}
 \usepackage{listings}
 \usepackage{xcolor}
@@ -18,15 +19,16 @@
 \usepackage{natbib}
 
 % 修复算法命令定义
-\renewcommand{\algorithmicrequire}{\textbf{Input:}}
-\renewcommand{\algorithmicensure}{\textbf{Output:}}
+\floatname{algorithm}{算法}
+\renewcommand{\algorithmicrequire}{\textbf{输入:}}
+\renewcommand{\algorithmicensure}{\textbf{输出:}}
 \renewcommand{\algorithmiccomment}[1]{\{#1\}}
 
-% 代码样式设置
+% 修复的代码样式设置
 \lstset{
     basicstyle=\ttfamily\small,
     keywordstyle=\color{blue},
-    commentstyle=\color{green},
+    commentstyle=\color{green!50!black},
     stringstyle=\color{red},
     numbers=left,
     numberstyle=\tiny\color{gray},
@@ -38,11 +40,24 @@
     showtabs=false,
     frame=single,
     rulecolor=\color{black},
-    tabssize=2,
+    tabsize=2,
     captionpos=b,
     breaklines=true,
     breakatwhitespace=false,
     escapeinside={\%*}{*)},
+    extendedchars=true,
+    inputencoding=utf8,
+    literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+             {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+             {à}{{\`a}}1 {è}{{\`e}}1 {ì}{{\`i}}1 {ò}{{\`o}}1 {ù}{{\`u}}1
+             {À}{{\`A}}1 {È}{{\`E}}1 {Ì}{{\`I}}1 {Ò}{{\`O}}1 {Ù}{{\`U}}1
+             {ä}{{\"a}}1 {ë}{{\"e}}1 {ï}{{\"i}}1 {ö}{{\"o}}1 {ü}{{\"u}}1
+             {Ä}{{\"A}}1 {Ë}{{\'E}}1 {Ï}{{\"I}}1 {Ö}{{\"O}}1 {Ü}{{\"U}}1
+             {â}{{\^a}}1 {ê}{{\^e}}1 {î}{{\^i}}1 {ô}{{\^o}}1 {û}{{\^u}}1
+             {Â}{{\^A}}1 {Ê}{{\^E}}1 {Î}{{\^I}}1 {Ô}{{\^O}}1 {Û}{{\^U}}1
+             {ç}{{\c c}}1 {Ç}{{\c C}}1 {ø}{{\o}}1 {Ø}{{\O}}1 {å}{{\r a}}1 
+             {Å}{{\r A}}1 {€}{{\euro}}1 {£}{{\pounds}}1 {ñ}{{\~n}}1 
+             {Ñ}{{\~N}}1 {¿}{{?`}}1
 }
 
 % 数学命令
@@ -154,9 +169,26 @@ E_{ij}(t) = w_{ij} \cdot \phi(t - t_{last}) \cdot \psi(d_{semantic})
 E_{total}(G,t) = \frac{1}{|E|} \sum_{e_{ij} \in E} E_{ij}(t)
 \end{equation}
 
+\textbf{定义2.3（增强认知能耗函数）}：
+\begin{equation}
+E_{ij}(t) = w_{ij} \cdot \phi(t - t_{last}) \cdot \psi(d_{semantic}) \cdot \xi(branch\_factor)
+\end{equation}
+
+其中新增分支因子：
+\begin{equation}
+\xi(b) = 1 + \beta \cdot \tanh\left(\frac{b - b_{optimal}}{b_{range}}\right)
+\end{equation}
+
+\textbf{多模式参数映射}：
+\begin{align}
+\theta_{AI} &= \{\alpha_{focus}, \beta_{exploration}, \gamma_{memory}\} \\
+\theta_{Branch} &= \{\delta_{direction}, \epsilon_{diversity}, \zeta_{stability}\} \\
+\theta_{Hybrid} &= f(\theta_{AI}, \theta_{Branch}, t)
+\end{align}
+
 \subsection{多模态概念相似度计算}
 
-\textbf{定义2.3（增强相似度函数）}：
+\textbf{定义2.4（增强相似度函数）}：
 \begin{equation}
 S_{enhanced}(c_i, c_j) = \sum_{k=1}^{4} w_k \cdot S_k(c_i, c_j)
 \end{equation}
@@ -193,9 +225,45 @@ E_{ij}(t) = f(\text{语义距离}, \text{遍历历史}, \text{结构约束})
 
 \section{系统架构与技术实现}
 
+\subsection{系统整体架构}
+
+% \begin{figure}[h]
+% \centering
+% \includegraphics[width=0.95\textwidth]{system_architecture.png}
+% \caption{认知教育系统整体架构}
+% \label{fig:system_architecture}
+% \end{figure}
+\begin{figure}[h]
+\centering
+\begin{tabular}{|c|}
+\hline
+\textbf{系统架构图位置} \\
+（此处应为认知教育系统整体架构图） \\
+文件：system\_architecture.png \\
+\hline
+\end{tabular}
+\caption{认知教育系统整体架构（示意图）}
+\label{fig:system_architecture}
+\end{figure}
+
+\textbf{架构层次说明}：
+
+\begin{enumerate}
+\item \textbf{数据层}：多语义概念库 + 学习档案数据库
+\item \textbf{核心层}：能量最小化模型 + 认知动力学引擎
+\item \textbf{训练层}：四模式训练器系统 + 参数优化器
+\item \textbf{控制层}：训练协调器 + 模式切换控制器  
+\item \textbf{应用层}：学习建议生成 + 进度可视化 + 报告输出
+\end{enumerate}
+
+\textbf{数据流设计}：
+\begin{equation}
+\text{概念数据} \rightarrow \text{语义增强} \rightarrow \text{图构建} \rightarrow \text{训练迭代} \rightarrow \text{事件记录} \rightarrow \text{分析评估} \rightarrow \text{学习建议}
+\end{equation}
+
 \subsection{多模式训练系统}
 
-系统提供四种训练模式和语义提取算法，对应不同的优化策略：
+系统提供四种训练模式、语义提取算法，以及配置了统一的训练器接口，对应不同的优化策略：
 
 \subsubsection{基础认知训练模式}
 
@@ -278,6 +346,28 @@ E_{ij}(t) = f(\text{语义距离}, \text{遍历历史}, \text{结构约束})
 \end{algorithmic}
 \end{algorithm}
 
+\textbf{参数优化目标函数}：
+\begin{equation}
+\min_{\theta} J(\theta) = \mathbb{E}[\ell(\theta; \mathcal{D})] + \lambda R(\theta) + \mu C(\theta, profile)
+\end{equation}
+
+\textbf{其中}：
+\begin{align}
+\ell(\theta; \mathcal{D}) &= \text{经验损失函数} \\
+R(\theta) &= \text{正则化项} \\
+C(\theta, profile) &= \text{认知风格匹配代价}
+\end{align}
+
+\textbf{梯度更新规则}：
+\begin{equation}
+\theta_{t+1} = \theta_t - \eta_t \cdot \left[\nabla J(\theta_t) + \xi_t \cdot \nabla C(\theta_t, profile)\right]
+\end{equation}
+
+\textbf{学习率自适应}：
+\begin{equation}
+\eta_t = \eta_0 \cdot \exp\left(-\frac{t}{\tau}\right) \cdot \left[1 + \alpha \cdot \tanh\left(\frac{improvement_t}{\epsilon}\right)\right]
+\end{equation}
+
 \subsubsection{分支探索训练模式}
 
 \textbf{实现文件：} \texttt{trainers/branch\_enhanced\_trainer.py}中的\texttt{BranchEnhancedCognitiveTrainer}类
@@ -316,6 +406,26 @@ mode(t) = \begin{cases}
 \item 最小阶段持续时间约束
 \end{itemize}
 
+\textbf{切换决策函数}：
+\begin{equation}
+mode(t) = \begin{cases}
+\text{AI} & \text{if } \Phi_{AI}(t) > \Phi_{Branch}(t) \land t - t_{last\_switch} > \tau_{min}^{AI} \\
+\text{Branch} & \text{if } \Phi_{Branch}(t) > \Phi_{AI}(t) \land t - t_{last\_switch} > \tau_{min}^{Branch} \\
+\text{current} & \text{otherwise}
+\end{cases}
+\end{equation}
+
+\textbf{模式效能评估}：
+\begin{align}
+\Phi_{AI}(t) &= \alpha \cdot \frac{\Delta E_{recent}}{\Delta t} + \beta \cdot C_{compression} + \gamma \cdot (1 - \sigma_{energy}) \\
+\Phi_{Branch}(t) &= \delta \cdot D_{migration} + \epsilon \cdot N_{branch} + \zeta \cdot V_{exploration}
+\end{align}
+
+\textbf{停滞检测机制}：
+\begin{equation}
+stagnation(t) = \mathbb{I}\left[\frac{|E(t) - E(t-\Delta t)|}{E(t-\Delta t)} < \epsilon_{stagnation}\right] \cdot \sum_{i=1}^{k} \mathbb{I}[stagnation(t-i)]
+\end{equation}
+
 \subsubsection{多语义特征提取算法}
 
 \textbf{算法原理：} 基于语义模式的自适应特征提取
@@ -346,6 +456,45 @@ F_{cultural} = \sum_{k=1}^{N} \beta_k \cdot \mathbb{I}_{concept \in G_k}
 \end{equation}
 其中 $G_k$ 表示传统文化概念组，$\beta_k$ 为文化权重系数。
 
+\subsubsection{统一的训练器接口设计}
+
+\textbf{定义3.4（训练器接口标准）}：
+\begin{algorithm}
+\caption{统一训练器接口}
+\begin{algorithmic}[1]
+\Require 概念列表 $concepts$, 迭代次数 $iterations$, 学习档案 $profile$
+\Ensure 训练结果 $results$
+\State 初始化认知图: $graph \gets build\_graph(concepts)$
+\State 记录初始状态: $initial \gets record\_initial\_state(graph)$
+\For{$i = 1$ to $iterations$}
+    \State 模式特定迭代: $results \gets mode\_specific\_iteration(graph, i)$
+    \State 记录认知事件: $record\_events(results, i)$
+    \State 性能评估: $metrics \gets evaluate\_performance(i)$
+    \If{需要优化调整}
+        \State 参数优化: $params \gets optimize\_parameters(metrics)$
+    \EndIf
+\EndFor
+\State 最终分析: $final \gets comprehensive\_analysis(graph, initial)$
+\State \Return $final$
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{各训练器特性矩阵}：
+\begin{table}[h]
+\centering
+\caption{训练器特性对比分析}
+\begin{tabular}{p{2.5cm}ccccp{3cm}}
+\toprule
+\textbf{训练器类型} & \textbf{参数自适应} & \textbf{探索多样性} & \textbf{收敛速度} & \textbf{计算复杂度} & \textbf{适用场景} \\
+\midrule
+基础训练器 & 无 & 低 & 中 & O(n) & 基础概念学习 \\
+AI优化训练器 & 高 & 中 & 快 & O(n log n) & 个性化学习 \\
+分支探索训练器 & 中 & 高 & 慢 & O(n²) & 创新探索 \\
+混合训练器 & 动态 & 动态 & 动态 & O(n log n) & 复杂学习任务 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \subsection{核心算法实现}
 
 \subsubsection{能量计算算法}
@@ -354,11 +503,11 @@ F_{cultural} = \sum_{k=1}^{N} \beta_k \cdot \mathbb{I}_{concept \in G_k}
 
 \begin{lstlisting}[language=Python, caption=认知能耗计算算法]
 def _calculate_network_energy(self, graph):
-    """计算网络总认知能耗"""
+    """Calculate total cognitive energy consumption of network"""
     total_energy = 0
     for u, v in graph.edges():
         edge_energy = graph[u][v]['weight']
-        # 考虑学习历史和语义距离
+        # Consider learning history and semantic distance
         historical_factor = self._get_historical_factor(u, v)
         semantic_factor = self._get_semantic_distance(u, v)
         adjusted_energy = edge_energy * historical_factor * semantic_factor
@@ -421,8 +570,6 @@ def detect_compression_clusters(self, graph, current_energy):
                   key=lambda x: x['compression_score'], reverse=True)
 \end{lstlisting}
 
-\subsubsection{概念压缩的数学建模}
-
 \textbf{压缩强度计算}：
 \begin{equation}
 S_{compression} = \alpha \cdot C_{cohesion} + \beta \cdot C_{sync} + \gamma \cdot C_{domain}
@@ -440,6 +587,26 @@ C_{domain} &= \frac{|\{v \in N(v_c) : dom(v) = dom(v_c)\}|}{|N(v_c)|}
 E_{new} = E_{old} \cdot (1 - \eta \cdot S_{compression})
 \end{equation}
 其中 $\eta$ 为学习率参数。
+
+\subsubsection{压缩质量综合评分模型}
+
+\textbf{定义3.3（压缩质量综合评分）}：
+\begin{equation}
+Q_{compression} = \underbrace{\lambda_1 C_{frequency}}_{\text{频率权重}} + \underbrace{\lambda_2 C_{cohesion}}_{\text{内聚权重}} + \underbrace{\lambda_3 C_{diversity}}_{\text{多样性权重}} + \underbrace{\lambda_4 C_{stability}}_{\text{稳定性权重}}
+\end{equation}
+
+\textbf{各分量详细计算}：
+\begin{align}
+C_{frequency} &= \log(1 + count) \cdot \frac{1}{\sqrt{iteration_{span}}} \\
+C_{cohesion} &= \frac{1}{n}\sum_{i=1}^{n} \frac{1}{1 + E_{center,i}} \cdot \frac{|E_{internal}|}{\binom{n}{2}} \\
+C_{diversity} &= \frac{|unique\_patterns|}{count} \cdot \frac{|cluster\_types|}{\max\_types} \\
+C_{stability} &= \exp\left(-\frac{\sigma_{energy}}{\bar{E}}\right) \cdot \frac{duration}{total\_iterations}
+\end{align}
+
+\textbf{权重分配}：
+\begin{align}
+\lambda_1 = 0.25, \quad \lambda_2 = 0.35, \quad \lambda_3 = 0.20, \quad \lambda_4 = 0.20
+\end{align}
 
 \subsubsection{原理迁移发现算法}
 
@@ -517,6 +684,34 @@ MR = \frac{\text{有效迁移数量}}{\text{总遍历路径数}} \times \text{�
 \begin{equation}
 SC = \frac{1}{|E|} \sum_{e_{ij}} \frac{S_{semantic}(v_i, v_j)}{1 + |E_{cognitive}(e_{ij}) - E_{semantic}(e_{ij})|}
 \end{equation}
+
+\textbf{定义4.1（综合性能评分）}：
+\begin{equation}
+Performance = w_1 \cdot \eta_{optimization} + w_2 \cdot QI + w_3 \cdot MR + w_4 \cdot SC + w_5 \cdot LE
+\end{equation}
+
+\textbf{新增指标}：
+\begin{align}
+\text{学习效率}(LE) &= \frac{\text{能量改善}}{\text{迭代次数}} \times \frac{\text{事件多样性}}{\text{计算成本}} \\
+\text{探索有效性}(EE) &= \frac{\text{新迁移模式数}}{\text{总分支数}} \times \frac{\text{参数空间覆盖率}}{\text{探索时间}} \\
+\text{稳定性指数}(SI) &= 1 - \frac{\sigma_{energy\_history}}{\bar{E}_{energy}} \times \frac{\sigma_{event\_rate}}{\bar{R}_{event}}
+\end{align}
+
+\textbf{权重分配基于学习目标}：
+\begin{table}[h]
+\centering
+\caption{评估权重配置策略}
+\begin{tabular}{p{3cm}ccccc}
+\toprule
+\textbf{学习目标} & $\eta_{optimization}$ & $QI$ & $MR$ & $SC$ & $LE$ \\
+\midrule
+基础掌握 & 0.4 & 0.3 & 0.1 & 0.1 & 0.1 \\
+创新应用 & 0.2 & 0.2 & 0.3 & 0.2 & 0.1 \\
+高效学习 & 0.3 & 0.2 & 0.1 & 0.1 & 0.3 \\
+跨领域整合 & 0.2 & 0.2 & 0.4 & 0.1 & 0.1 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{多模式实验协调器}
 
@@ -639,6 +834,33 @@ AI优化模式 & 68.3\% & 52.1\% & +42.2\% \\
 \end{table}
 
 \subsection{参数敏感性分析与认知适应性}
+
+\textbf{实验变量控制}：
+\begin{table}[h]
+\centering
+\caption{实验变量配置矩阵}
+\begin{tabular}{p{2.5cm}cccp{3cm}}
+\toprule
+\textbf{实验组} & \textbf{概念规模} & \textbf{语义模式} & \textbf{学习风格} & \textbf{评估重点} \\
+\midrule
+基础验证 & 30-50 & 中文 & 平衡型 & 系统稳定性 \\
+规模扩展 & 100-120 & 中英混合 & 多样配置 & 可扩展性 \\
+风格适配 & 67 & 中文/英文 & 极端配置 & 个性化效果 \\
+跨领域测试 & 60 & 英文 & 探索型 & 迁移能力 \\
+长期演化 & 67 & 中文 & 专注型 & 收敛特性 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{统计显著性检验}：
+\begin{equation}
+p = 2 \cdot \left[1 - \Phi\left(\frac{|\bar{X}_1 - \bar{X}_2|}{\sqrt{\frac{s_1^2}{n_1} + \frac{s_2^2}{n_2}}}\right)\right]
+\end{equation}
+
+\textbf{效应量计算}：
+\begin{equation}
+d = \frac{\bar{X}_1 - \bar{X}_2}{s_{pooled}}, \quad s_{pooled} = \sqrt{\frac{(n_1-1)s_1^2 + (n_2-1)s_2^2}{n_1+n_2-2}}
+\end{equation}
 
 \textbf{发现5.4.1：参数探索性对训练模式性能的关键影响}
 
