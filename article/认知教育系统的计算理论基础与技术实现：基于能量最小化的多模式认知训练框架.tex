@@ -209,6 +209,35 @@ w_4 &= 0.15 \quad \text{(认知层次相似度)}
 \item 认知层次相似度：$S_4 = 1 - |L_i - L_j|$ (抽象层次匹配度)
 \end{itemize}
 
+
+\subsection{认知参数系统的数学基础}
+
+\textbf{定义2.5（参数空间结构）}：
+认知系统的参数空间可形式化为：
+\begin{equation}
+\Theta = \{\theta_i \in \mathbb{R} | \theta_i^{min} \leq \theta_i \leq \theta_i^{max}\}
+\end{equation}
+
+其中关键参数包括：
+\begin{align}
+\theta_1 &= \text{遗忘率} \in [0.001, 0.005] \\
+\theta_2 &= \text{基础学习率} \in [0.7, 0.95] \\
+\theta_3 &= \text{认知温度} \in [0.5, 2.0] \\
+\theta_4 &= \text{探索比例} \in [0.1, 0.9]
+\end{align}
+
+\textbf{参数约束条件}：
+\begin{equation}
+\sum_{i=1}^{n} w_i \theta_i = 1, \quad w_i \geq 0
+\end{equation}
+
+\textbf{状态转移的马尔可夫模型}：
+\begin{equation}
+P(s_{t+1} = j | s_t = i) = a_{ij}, \quad \sum_j a_{ij} = 1
+\end{equation}
+
+其中状态转移矩阵在\texttt{training\_config.py}的\texttt{STATE\_TRANSITION\_MATRIX}中定义。
+
 \subsection{能量最小化原理}
 
 \textbf{公设2.1（能量动力学）}：认知网络的演化受能量最小化支配：
@@ -240,11 +269,56 @@ E_{ij}(t) = f(\text{语义距离}, \text{遍历历史}, \text{结构约束})
 \textbf{系统架构图位置} \\
 （此处应为认知教育系统整体架构图） \\
 文件：system\_architecture.png \\
+描述：\\
+认知教育系统完整架构\\
+================================\\
+【应用层】\\
+├── 学习建议生成 (learning_advisor_config.py)\\
+├── 进度可视化\\
+└── 报告输出\\
+
+【控制层】 \\
+├── 训练协调器 (main.py)\\
+├── 模式切换控制器\\
+└── 参数优化协调器\\
+
+【训练层】\\
+├── 基础训练器 (trainers/train.py)\\
+├── AI优化训练器 (trainers/AI_enhanced_trainer.py)\\
+├── 分支探索训练器 (trainers/branch_enhanced_trainer.py)\\
+└── 混合训练器 (trainers/hybrid_trainer.py)\\
+
+【优化器层】\\
+├── AI认知优化器 (optimizers/AI_Cognitive_optimizer.py)\\
+└── 分支探索优化器 (optimizers/branch_explorer.py)\\
+
+【核心层】\\
+├── 能量最小化模型 (core/model.py)\\
+├── 认知动力学引擎\\
+├── 数据加载器 (core/data_loader.py)\\
+└── 语义网络分析 (core/semantic_network.py)\\
+
+【配置层】\\
+├── 基础参数 (config/base_params.py)\\
+├── 训练配置 (config/training_config.py) \\
+├── 语义配置 (config/semantic_config.py)\\
+├── 网络配置 (config/network_config.py)\\
+├── AI增强配置 (config/ai_enhancement_config.py)\\
+├── 中文语义 (config/chinese_semantic.py)\\
+├── 概念定义 (config/concept_definitions.py)\\
+├── 学习建议配置 (config/learning_advisor_config.py)\\
+└── 保存配置 (config/saving_config.py)\\
+
+【数据层】\\
+├── 多语义概念库\\
+└── 学习档案数据库\\
 \hline
 \end{tabular}
 \caption{认知教育系统整体架构（示意图）}
 \label{fig:system_architecture}
 \end{figure}
+
+
 
 \textbf{架构层次说明}：
 
@@ -289,6 +363,18 @@ E_{ij}(t) = f(\text{语义距离}, \text{遍历历史}, \text{结构约束})
 \end{algorithm}
 
 \subsubsection{AI优化训练模式：基于认知风格的自适应参数优化}
+
+\textbf{参数映射的理论基础}：
+\begin{equation}
+\theta_{personal} = A \cdot \vec{s} + \vec{b}
+\end{equation}
+
+其中 $\vec{s}$ 是学习风格向量，$A$ 是映射矩阵，在 \texttt{ai\_enhancement\_config.py} 的 \texttt{LEARNING\_STYLE\_MAPPING} 中定义。
+
+\textbf{优化频率机制}：
+\begin{equation}
+t_{optimize} = k \cdot \Delta t_{optimization} = 500 \text{次迭代}
+\end{equation}
 
 \textbf{实现文件：} \texttt{trainers/AI\_enhanced\_trainer.py}中的\texttt{AIEnhancedCognitiveTrainer}类
 
@@ -503,6 +589,54 @@ F_{cultural} = \sum_{k=1}^{N} \beta_k \cdot \mathbb{I}_{concept \in G_k}
 \end{equation}
 其中 $G_k$ 表示传统文化概念组，$\beta_k$ 为文化权重系数。
 
+\subsection{中文语义增强系统}
+
+\textbf{实现文件：} \texttt{chinese\_semantic.py}
+
+\textbf{设计原理：} 基于中文认知特点的元概念映射和语义关系网络
+
+\textbf{中文元概念层次结构}：
+\begin{table}[h]
+\centering
+\caption{中文元概念分类体系}
+\begin{tabular}{p{2.5cm}p{3cm}p{8cm}}
+\toprule
+\textbf{元概念类别} & \textbf{核心概念数} & \textbf{认知功能描述} \\
+\midrule
+空间关系 & 32个 & 描述事物位置、形状和相对关系，支持空间推理和几何思维 \\
+时间关系 & 29个 & 处理时间顺序、持续性和变化过程，支持时序分析和过程理解 \\
+变化过程 & 38个 & 描述状态转换、速率控制和操作处理，支持动态系统分析 \\
+数量关系 & 28个 & 处理数量、规模和度量关系，支持数学思维和量化分析 \\
+内在属性 & 84个 & 涵盖情感、运动、力量、逻辑等内在特性，支持复杂认知 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{语义关系类型}：
+\begin{equation}
+\mathcal{R} = \{因果, 并列, 递进, 转折, 条件, 目的, 解释, 总结\}
+\end{equation}
+
+\textbf{概念抽象层次划分}：
+\begin{align}
+L_1 &= \{\text{具体概念}\} \quad \text{(如：Python程序设计)} \\
+L_2 &= \{\text{一般概念}\} \quad \text{(如：数据结构)} \\
+L_3 &= \{\text{抽象概念}\} \quad \text{(如：机器学习)} \\
+L_4 &= \{\text{元概念}\} \quad \text{(如：算法、系统)}
+\end{align}
+
+\textbf{课程领域语义映射}：
+系统将67个核心概念划分为8个领域：
+\begin{itemize}
+\item 数学基础 (6个概念)
+\item 计算机核心 (11个概念) 
+\item 人工智能 (11个概念)
+\item 工程技术 (9个概念)
+\item 通识教育 (9个概念)
+\item 实践环节 (3个概念)
+\item 数据科学、网络技术等扩展领域
+\end{itemize}
+
 \subsubsection{统一的训练器接口设计}
 
 \textbf{定义3.1（训练器接口标准）}：
@@ -561,6 +695,36 @@ def _calculate_network_energy(self, graph):
         total_energy += adjusted_energy
     return total_energy / len(graph.edges())  # 平均能耗
 \end{lstlisting}
+
+\textbf{实现文件：} \texttt{network\_config.py}
+
+\textbf{能耗比配置}：
+\begin{align}
+E_{hard} &: E_{soft} = 0.65 : 0.35 \\
+E_{optimization} &= 0.25 \quad \text{(优化阈值)} \\
+E_{min} &= 0.08, \quad E_{max} = 2.2
+\end{align}
+
+\textbf{涌现阈值体系}：
+\begin{table}[h]
+\centering
+\caption{认知涌现检测阈值系统}
+\begin{tabular}{p{3cm}ccp{6cm}}
+\toprule
+\textbf{涌现类型} & \textbf{阈值} & \textbf{动态性} & \textbf{认知意义} \\
+\midrule
+概念压缩协同性 & 0.65 & 静态 & 确保压缩集群具有足够的内聚性 \\
+最小集群大小 & 3 & 静态 & 避免过小的噪声集群 \\
+迁移效率 & 0.15 & 动态 & 平衡迁移发现频率和质量 \\
+创新显著性 & 0.1 & 自适应 & 根据学习阶段调整创新检测灵敏度 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{压缩成熟度机制}：
+\begin{equation}
+M_{compression} = \frac{\text{迭代次数}}{\text{压缩激活阈值}} = \frac{t}{2500}
+\end{equation}
 
 \subsubsection{认知温度调控机制}
 
@@ -707,6 +871,54 @@ Q_{migration} = w_1 \cdot Efficiency + w_2 \cdot DomainSpan + w_3 \cdot Principl
 \begin{equation}
 P_{significant} = 1 - \exp\left(-\frac{count}{count_{threshold}}\right)
 \end{equation}
+
+\subsection{统一配置管理系统}
+
+\textbf{设计原则：} 模块化、可扩展、语义一致的配置架构
+
+\begin{figure}[h]
+\centering
+\begin{tabular}{|c|c|c|}
+\hline
+\textbf{配置层级} & \textbf{配置文件} & \textbf{管理内容} \\
+\hline
+核心参数层 & base\_params.py & 认知动力学基础参数 \\
+训练控制层 & training\_config.py & 实验参数和状态转移 \\
+语义处理层 & semantic\_config.py & 多语言语义处理策略 \\
+网络构建层 & network\_config.py & 图网络构建和能耗优化 \\
+AI增强层 & ai\_enhancement\_config.py & AI优化和个性化学习 \\
+领域知识层 & concept\_definitions.py & 67个核心概念定义 \\
+中文语义层 & chinese\_semantic.py & 中文特有语义处理 \\
+学习建议层 & learning\_advisor\_config.py & 个性化学习建议生成 \\
+数据保存层 & saving\_config.py & 实验结果保存策略 \\
+\hline
+\end{tabular}
+\caption{系统配置文件的层级架构}
+\label{fig:config_architecture}
+\end{figure}
+
+\textbf{配置继承关系}：
+\begin{equation}
+\theta_{effective} = \theta_{base} + \Delta\theta_{mode} + \Delta\theta_{semantic} + \Delta\theta_{personal}
+\end{equation}
+
+\textbf{参数验证机制}：
+\begin{algorithm}
+\caption{配置参数验证算法}
+\begin{algorithmic}[1]
+\Require 原始参数 $\theta_{raw}$, 参数类型 $type$
+\Ensure 有效参数 $\theta_{valid}$
+\State $\theta_{clamped} \gets \text{clamp}(\theta_{raw}, \theta_{min}, \theta_{max})$
+\If{$type = \text{probability}$}
+    \State $\theta_{valid} \gets \max(0, \min(1, \theta_{clamped}))$
+\ElsIf{$type = \text{rate}$}
+    \State $\theta_{valid} \gets \max(0, \theta_{clamped})$
+\Else
+    \State $\theta_{valid} \gets \theta_{clamped}$
+\EndIf
+\State \Return $\theta_{valid}$
+\end{algorithmic}
+\end{algorithm}
 
 \subsection{优化器系统架构设计}
 
@@ -869,6 +1081,36 @@ A^* = \arg\min_A \sum_{i=1}^N \|f(profile_i) - \theta_i^*\|^2 + \lambda \|A\|_F^
 \section{实验系统与评估框架}
 
 \subsection{多维度性能评估指标}
+
+\textbf{基础实验参数}：
+\begin{table}[h]
+\centering
+\caption{实验系统核心配置参数}
+\begin{tabular}{p{3cm}ccp{6cm}}
+\toprule
+\textbf{参数类别} & \textbf{数值} & \textbf{可调范围} & \textbf{实验意义} \\
+\midrule
+默认迭代次数 & 12000 & 5000-20000 & 平衡收敛性和计算成本 \\
+日志记录间隔 & 400 & 200-1000 & 控制数据粒度和存储开销 \\
+状态更新频率 & 80 & 50-200 & 影响认知状态变化的灵敏度 \\
+压缩激活迭代 & 3000 & 1000-5000 & 控制概念压缩的启动时机 \\
+迁移质量阈值 & 0.15 & 0.1-0.3 & 平衡迁移发现的数量和质量 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{跨领域连接偏好系统}：
+系统定义了9种跨领域连接偏好，反映学科间知识迁移的自然倾向：
+\begin{align}
+P_{math\to cs} &= 0.8 \quad \text{(数学到计算机科学的高连接)} \\
+P_{cs\to ai} &= 0.9 \quad \text{(计算机科学到AI的极强连接)} \\
+P_{physics\to ai} &= 0.6 \quad \text{(物理到AI的中等连接)}
+\end{align}
+
+\textbf{认知状态能量范围}：
+\begin{equation}
+E_{inspired} \in [2.2, 3.2] > E_{focused} \in [1.6, 2.4] > E_{exploratory} \in [1.1, 1.7] > E_{fatigued} \in [0.9, 1.3]
+\end{equation}
 
 \textbf{认知优化效率}：
 \begin{equation}
