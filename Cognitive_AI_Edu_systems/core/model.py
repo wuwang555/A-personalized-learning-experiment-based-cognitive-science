@@ -825,4 +825,3 @@ class EnergyMinimizationModel:
             return "ai"
         else:
             return "other"
-

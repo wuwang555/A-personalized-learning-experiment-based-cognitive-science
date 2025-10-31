@@ -94,6 +94,8 @@ class BranchExplorationOptimizer:
         # 初始化根分支
         self._initialize_root_branch()
 
+        self.mutation_templates = self._initialize_mutation_templates()  # 新增
+
     def _initialize_root_branch(self):
         """初始化根分支 - 考虑学习风格"""
         root_parameters = self._adapt_parameters_to_learning_style(self.base_parameters.copy())
@@ -132,21 +134,60 @@ class BranchExplorationOptimizer:
 
         return parameters
 
+    def _initialize_mutation_templates(self) -> Dict[str, Dict[str, float]]:
+        """预定义参数突变模板 - 避免重复计算"""
+        return {
+            "aggressive_exploration": {
+                'cognitive_temperature': 1.4,
+                'exploration_ratio': 1.3,
+                'migration_efficiency_threshold': 0.7,
+                'learning_rate': 1.15,
+                'compression_threshold': 0.9
+            },
+            "conservative_focus": {
+                'cognitive_temperature': 0.8,
+                'exploration_ratio': 0.8,
+                'compression_threshold': 1.15,
+                'forgetting_rate': 0.9,
+                'migration_efficiency_threshold': 1.1
+            },
+            "balanced_adaptation": {
+                'cognitive_temperature': 1.0,
+                'exploration_ratio': 1.0,
+                'learning_rate': 1.0,
+                'compression_threshold': 1.0
+            },
+            "energy_focused": {
+                'learning_rate': 1.1,
+                'forgetting_rate': 0.85,
+                'compression_threshold': 0.95,
+                'cognitive_temperature': 0.9,
+                'exploration_ratio': 0.9
+            },
+            "migration_focused": {
+                'cognitive_temperature': 1.2,
+                'exploration_ratio': 1.15,
+                'migration_efficiency_threshold': 0.85,
+                'learning_rate': 1.05,
+                'compression_threshold': 0.95
+            }
+        }
+
     def create_new_branch(self, parent_branch: ExplorationBranch, direction: str) -> ExplorationBranch:
-        """从父分支创建新分支 - 增强版本"""
+        """优化版本：使用预定义模板 + 微调"""
         # 生成唯一分支ID
         branch_id = f"{direction}_{uuid.uuid4().hex[:8]}"
 
-        # 基于方向调整参数
-        new_parameters = self._mutate_parameters_for_direction(
-            parent_branch.parameters,
-            direction
-        )
+        # 使用预定义模板 + 随机微调
+        if direction in self.mutation_templates:
+            template = self.mutation_templates[direction]
+            new_parameters = self._apply_template_with_variation(parent_branch.parameters, template)
+        else:
+            # 回退到原有逻辑
+            new_parameters = self._mutate_parameters_for_direction(parent_branch.parameters, direction)
 
-        # 设置分支特性
+        # 设置分支特性（原有逻辑不变）
         branch_traits = self._calculate_branch_traits(direction)
-
-        # 添加学习风格影响
         branch_traits = self._adapt_traits_to_learning_style(branch_traits)
 
         new_branch = ExplorationBranch(
@@ -160,7 +201,7 @@ class BranchExplorationOptimizer:
             **branch_traits
         )
 
-        # 更新谱系
+        # 更新谱系（原有逻辑不变）
         self.branch_lineage[branch_id] = {
             "parent": parent_branch.branch_id,
             "children": []
@@ -168,6 +209,18 @@ class BranchExplorationOptimizer:
         self.branch_lineage[parent_branch.branch_id]["children"].append(branch_id)
 
         return new_branch
+
+    def _apply_template_with_variation(self, base_parameters: Dict, template: Dict) -> Dict:
+        """应用模板并添加随机微调"""
+        mutated = base_parameters.copy()
+
+        for param, multiplier in template.items():
+            if param in mutated:
+                # 添加 ±10% 的随机变化
+                variation = random.uniform(0.9, 1.1)
+                mutated[param] = mutated[param] * multiplier * variation
+
+        return self._clamp_parameters(mutated)
 
     def _mutate_parameters_for_direction(self, base_parameters: Dict, direction: str) -> Dict:
         """基于探索方向突变参数 - 增强版本"""

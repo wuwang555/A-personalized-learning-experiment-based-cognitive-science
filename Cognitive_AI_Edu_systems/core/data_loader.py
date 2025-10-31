@@ -2,6 +2,7 @@ import jieba
 import networkx as nx
 import math
 from typing import List, Dict
+from collections import defaultdict
 from config.semantic_config import SEMANTIC_SIMILARITY_CONFIG,SEMANTIC_CONFIG,META_STRUCTURE_MAP
 from config.chinese_semantic import CHINESE_SEMANTIC_RELATIONS,CHINESE_SEMANTIC_ENHANCEMENT,CHINESE_META_SEMANTICS,CHINESE_CONCEPT_HIERARCHY,CHINESE_META_STRUCTURE_MAP
 from config.concept_definitions import CORE_CONCEPT_DEFINITIONS,CONCEPT_DOMAINS
@@ -26,6 +27,12 @@ class CognitiveGraphDataset:
 
         self.similarity_config = SEMANTIC_SIMILARITY_CONFIG
 
+        # 新增缓存
+        self.meta_feature_cache = {}
+        self.keyword_cache = {}
+        self._keyword_cache = {}
+        self._similarity_cache = {}
+        self._meta_feature_cache = {}
         print(f"初始化语义模式: {self.semantic_config['semantic_mode']}")
 
     def set_semantic_mode(self, mode: str):
@@ -390,6 +397,13 @@ class CognitiveGraphDataset:
         print(f"构建增强完全图: {G.number_of_nodes()}节点, {edge_count}条边")
         return G
 
+    def _calculate_energy_from_similarity(self, similarity: float) -> float:
+        """根据相似度计算认知能耗"""
+        # 相似度越高，认知能耗越低（权重越小）
+        # similarity: 0-1, energy: 0.3-2.0
+        energy = 2.0 - similarity * 1.5
+        return max(0.3, min(2.0, energy))
+
     def _determine_connection_type(self, domain1: str, domain2: str) -> str:
         """确定连接类型"""
         if domain1 == domain2:
@@ -400,7 +414,15 @@ class CognitiveGraphDataset:
             return "cross_domain"
 
     def extract_keywords(self, text: str, top_k: int = 8) -> List[str]:
-        """从文本中提取关键词 - 增强版本"""
+        """优化版本：添加缓存机制"""
+        # 生成缓存键
+        cache_key = f"{hash(text)}_{top_k}"
+
+        # 检查缓存
+        if hasattr(self, '_keyword_cache') and cache_key in self.keyword_cache:
+            return self._keyword_cache[cache_key]
+
+        # 原有逻辑保持不变
         words = jieba.cut(text)
         stop_words = {'的', '是', '在', '和', '与', '或', '等', '这个', '那个', '一种',
                       '研究', '包括', '通过', '给定', '任何', '两个', '某种', '一个',
@@ -423,7 +445,16 @@ class CognitiveGraphDataset:
                 word_freq[word] = word_freq[word] * 1.5
 
         sorted_words = sorted(word_freq.items(), key=lambda x: x[1], reverse=True)
-        return [word for word, freq in sorted_words[:top_k]]
+        result = [word for word, freq in sorted_words[:top_k]]
+
+        # 初始化缓存并存储结果
+        if not hasattr(self, '_keyword_cache'):
+            self._keyword_cache = {}
+        if len(self._keyword_cache) > 1000:  # 限制缓存大小
+            self._keyword_cache.clear()
+        self._keyword_cache[cache_key] = result
+
+        return result
 
     def _extract_domain_keywords(self) -> set:
         """从概念定义中提取领域关键词"""

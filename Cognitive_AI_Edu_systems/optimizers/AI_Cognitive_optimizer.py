@@ -43,54 +43,51 @@ class CognitiveAIOptimizer:
             self._adapt_optimization_targets(learning_profile)
 
     def analyze_performance(self, current_iteration: int, metrics: Dict) -> Dict[str, Any]:
-        """增强的性能分析，包含冲突解决"""
+        """优化版本：一次性计算目标差距"""
+        # 1. 一次性计算所有目标差距
+        target_gaps = {
+            'energy': self.optimization_targets['target_energy_reduction'] - metrics.get('energy_improvement', 0),
+            'compression': self.optimization_targets['target_compression_frequency'] - metrics.get('compression_rate',
+                                                                                                   0),
+            'migration': self.optimization_targets['target_migration_diversity'] - metrics.get('migration_diversity',
+                                                                                               0),
+            'efficiency': self.optimization_targets['target_learning_efficiency'] - metrics.get('learning_efficiency',
+                                                                                                0.5)
+        }
+
         analysis = {
             'iteration': current_iteration,
             'current_metrics': metrics,
             'optimization_needed': False,
             'parameter_adjustments': {},
             'reasoning': [],
-            'target_gaps': {}
+            'target_gaps': target_gaps  # 包含所有差距
         }
 
-        # 计算目标差距
-        target_gaps = {}
-        for target, value in self.optimization_targets.items():
-            metric_key = target.replace('target_', '')
-            current_value = metrics.get(metric_key, 0)
-            target_gaps[metric_key] = value - current_value
-
-        analysis['target_gaps'] = target_gaps
-
-        # 1. 能耗改善分析
-        energy_gap = self.optimization_targets['target_energy_reduction'] - metrics.get('energy_improvement', 0)
-        if energy_gap > 0.05:  # 差距大于5%
+        # 2. 基于预计算的差距进行分析
+        if target_gaps['energy'] > 0.05:
             analysis['optimization_needed'] = True
-            adjustment = self._suggest_energy_optimization(energy_gap, metrics)
+            adjustment = self._suggest_energy_optimization(target_gaps['energy'], metrics)
             analysis['parameter_adjustments'].update(adjustment)
-            analysis['reasoning'].append(f"能耗改善不足目标{energy_gap:.1%}，建议调整学习策略")
+            analysis['reasoning'].append(f"能耗改善不足目标{target_gaps['energy']:.1%}，建议调整学习策略")
 
-        # 2. 压缩频率分析
-        compression_gap = self.optimization_targets['target_compression_frequency'] - metrics.get('compression_rate', 0)
-        if compression_gap > 0.03:
+        if target_gaps['compression'] > 0.03:
             analysis['optimization_needed'] = True
-            adjustment = self._suggest_compression_optimization(compression_gap, metrics)
+            adjustment = self._suggest_compression_optimization(target_gaps['compression'], metrics)
             analysis['parameter_adjustments'].update(adjustment)
             analysis['reasoning'].append(f"概念压缩频率偏低，建议降低检测阈值")
 
-        # 3. 迁移多样性分析
-        migration_gap = self.optimization_targets['target_migration_diversity'] - metrics.get('migration_diversity', 0)
-        if migration_gap > 2:
+        if target_gaps['migration'] > 2:
             analysis['optimization_needed'] = True
-            adjustment = self._suggest_migration_optimization(migration_gap, metrics)
+            adjustment = self._suggest_migration_optimization(target_gaps['migration'], metrics)
             analysis['parameter_adjustments'].update(adjustment)
             analysis['reasoning'].append(f"原理迁移多样性不足，建议增加探索性")
 
-        # 4. 基于学习风格的个性化调整
+        # 3. 基于学习风格的个性化调整（原有逻辑不变）
         personalized_adjustments = self._personalize_parameters(metrics)
         analysis['parameter_adjustments'].update(personalized_adjustments)
 
-        # 新增：冲突解决
+        # 4. 冲突解决（原有逻辑不变）
         if any(gap > 0 for gap in target_gaps.values()):
             conflict_resolutions = self._resolve_optimization_conflicts(target_gaps, metrics)
             analysis['parameter_adjustments'].update(conflict_resolutions)
@@ -99,7 +96,6 @@ class CognitiveAIOptimizer:
                 analysis['reasoning'].append("检测到个性化偏好与学习目标的冲突，已进行平衡调整")
 
         return analysis
-
 
     def _suggest_energy_optimization(self, gap: float, metrics: Dict) -> Dict[str, float]:
         """建议能耗优化参数调整"""

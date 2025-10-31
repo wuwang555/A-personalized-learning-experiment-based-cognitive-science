@@ -189,13 +189,28 @@ class TrainingUtils:
     @staticmethod
     def generate_random_learning_profile() -> Dict:
         """生成随机学习风格档案"""
+
+        def truncated_normal(mean=0.5, std=0.2, low=0.1, high=0.9):
+            """生成截断正态分布的值"""
+            while True:
+                value = random.normalvariate(mean, std)
+                if low <= value <= high:
+                    return value
+
         return {
-            'focus_strength': random.uniform(0.1,0.99),
-            'exploration_tendency': random.uniform(0.1,0.99),
-            'memory_persistence': random.uniform(0.1,0.99),
-            'abstraction_ability': random.uniform(0.1,0.99),
-            'cross_domain_facility': random.uniform(0.1,0.99)
+            'focus_strength': truncated_normal(0.6, 0.15),  # 专注力略高
+            'exploration_tendency': truncated_normal(0.4, 0.15),  # 探索性中等
+            'memory_persistence': truncated_normal(0.5, 0.15),  # 记忆中等
+            'abstraction_ability': truncated_normal(0.55, 0.15),  # 抽象能力略高
+            'cross_domain_facility': truncated_normal(0.45, 0.15)  # 跨领域中等
         }
+        # return {
+        #     'focus_strength': random.uniform(0.2,0.9),
+        #     'exploration_tendency': random.uniform(0.2,0.9),
+        #     'memory_persistence': random.uniform(0.2,0.9),
+        #     'abstraction_ability': random.uniform(0.2,0.9),
+        #     'cross_domain_facility': random.uniform(0.2,0.9)
+        # }
 
         # return {
         #     'focus_strength': 0.99,

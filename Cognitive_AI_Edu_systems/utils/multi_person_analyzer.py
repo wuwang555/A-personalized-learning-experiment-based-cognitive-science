@@ -7,7 +7,9 @@ from sklearn.cluster import KMeans
 from sklearn.preprocessing import StandardScaler
 import matplotlib.pyplot as plt
 import seaborn as sns
-
+import scipy.stats as stats
+from statsmodels.formula.api import ols
+import statsmodels.api as sm
 
 class MultiPersonAnalyzer:
     """多人测试统计分析器"""
@@ -24,10 +26,10 @@ class MultiPersonAnalyzer:
         self.population_results.extend(population_results)
 
     def analyze_population_performance(self, training_mode: str, semantic_mode: str):
-        """分析人群表现"""
+        """分析人群表现 - 修复返回值版本"""
         if not self.population_results:
             print("⚠️ 没有人群结果数据")
-            return
+            return pd.DataFrame(), {}, {}, {}  # 🆕 返回4个空值
 
         print(f"📊 开始分析{len(self.population_results)}人的{training_mode}模式表现...")
 
@@ -43,16 +45,21 @@ class MultiPersonAnalyzer:
         # 聚类分析
         cluster_results = self._perform_cluster_analysis(df)
 
-        # 保存分析结果
-        self._save_population_analysis(df, cluster_results, training_mode, semantic_mode)
-
-        # 生成可视化
-        self._generate_population_visualizations(df, cluster_results, training_mode, semantic_mode)
-
-        return df, cluster_results
+        # 🆕 修复：确保返回4个值
+        try:
+            results = self.enhanced_population_analysis(df, cluster_results, training_mode, semantic_mode)
+            if len(results) == 4:
+                return results
+            else:
+                print(f"⚠️ 增强分析返回了 {len(results)} 个值，期望4个")
+                return df, cluster_results, {}, {}
+        except Exception as e:
+            print(f"❌ 增强分析失败: {e}")
+            # 返回基础分析结果
+            return df, cluster_results, {}, {}
 
     def _extract_individual_metrics(self, result: Dict, individual_id: int) -> Dict:
-        """提取个体关键指标"""
+        """提取个体关键指标 - 修复版本"""
         profile = result['profile']
         training_result = result['result']
 
@@ -74,45 +81,92 @@ class MultiPersonAnalyzer:
             final_energy = training_result['final_energy']
             metrics['能耗改善率'] = (initial_energy - final_energy) / initial_energy * 100
 
-        # 压缩相关指标
+        # 压缩相关指标 - 🆕 修复高质量压缩数的计算
         compression_history = training_result.get('compression_history', [])
         metrics['压缩事件数'] = len(compression_history)
-        metrics['平均压缩强度'] = np.mean(
-            [c.get('compression_strength', 0) for c in compression_history]) if compression_history else 0
+
+        # 🆕 修复：正确计算平均压缩强度
+        compression_strengths = [c.get('compression_strength', 0) for c in compression_history if
+                                 c.get('compression_strength')]
+        metrics['平均压缩强度'] = np.mean(compression_strengths) if compression_strengths else 0
+
+        # 🆕 修复：高质量压缩的标准应该是强度 > 0.6
         metrics['高质量压缩数'] = len([c for c in compression_history if c.get('compression_strength', 0) > 0.6])
 
         # 迁移相关指标
         migration_history = training_result.get('migration_history', [])
         metrics['迁移事件数'] = len(migration_history)
-        unique_migrations = len(set((m.get('principle_node', ''), m.get('from_node', ''), m.get('to_node', ''))
-                                    for m in migration_history))
+
+        # 🆕 修复：迁移类型数的计算
+        unique_migrations = len(set(
+            (m.get('principle_node', ''), m.get('from_node', ''), m.get('to_node', ''))
+            for m in migration_history
+            if m.get('principle_node') and m.get('from_node') and m.get('to_node')
+        ))
         metrics['迁移类型数'] = unique_migrations
-        metrics['平均迁移效率'] = np.mean(
-            [m.get('efficiency', 0) for m in migration_history]) if migration_history else 0
+
+        # 🆕 修复：平均迁移效率的计算
+        migration_efficiencies = [m.get('efficiency', 0) for m in migration_history if m.get('efficiency')]
+        metrics['平均迁移效率'] = np.mean(migration_efficiencies) if migration_efficiencies else 0
 
         # 计算综合学习效率得分
         metrics['综合学习效率'] = self._calculate_comprehensive_efficiency(metrics)
 
+        # 🆕 添加数据验证
+        if not self._validate_metrics_data(metrics):
+            print(f"⚠️ 用户{individual_id}的数据验证失败，可能需要检查训练过程")
+
         return metrics
 
     def _calculate_comprehensive_efficiency(self, metrics: Dict) -> float:
-        """计算综合学习效率得分"""
-        # 能耗改善权重最高
-        energy_score = min(metrics.get('能耗改善率', 0) / 50.0, 1.0) * 0.4
+        """修复版本的综合学习效率得分计算"""
 
-        # 压缩质量
-        compression_score = min(metrics.get('高质量压缩数', 0) / 10.0, 1.0) * 0.3
+        # 1. 能耗改善 (40%) - 最重要的指标
+        energy_improvement = metrics.get('能耗改善率', 0)
+        energy_score = min(energy_improvement / 50.0, 1.0) * 40  # 最大40分
 
-        # 迁移多样性
-        migration_score = min(metrics.get('迁移类型数', 0) / 8.0, 1.0) * 0.2
+        # 2. 压缩质量 (30%) - 修复计算逻辑
+        compression_events = metrics.get('压缩事件数', 0)
+        avg_compression_strength = metrics.get('平均压缩强度', 0)
+        high_quality_compressions = metrics.get('高质量压缩数', 0)
 
-        # 学习风格适应性（探索性与专注力的平衡）
+        # 🆕 修复：使用高质量压缩比例而不是原始数量
+        if compression_events > 0:
+            compression_quality = (high_quality_compressions / compression_events) * avg_compression_strength
+        else:
+            compression_quality = 0
+        compression_score = min(compression_quality, 1.0) * 30
+
+        # 3. 迁移效率 (20%) - 修复计算逻辑
+        migration_events = metrics.get('迁移事件数', 0)
+        migration_types = metrics.get('迁移类型数', 0)
+        avg_migration_efficiency = metrics.get('平均迁移效率', 0)
+
+        # 🆕 修复：考虑迁移多样性和效率的平衡
+        if migration_events > 0:
+            migration_diversity = migration_types / migration_events  # 多样性比例
+            migration_quality = migration_diversity * avg_migration_efficiency
+        else:
+            migration_quality = 0
+        migration_score = min(migration_quality, 1.0) * 20
+
+        # 4. 学习风格适应性 (10%) - 专注与探索的平衡
         focus = metrics.get('专注力', 0.5)
         exploration = metrics.get('探索性', 0.5)
-        style_balance = 1.0 - abs(focus - exploration)  # 越平衡得分越高
-        style_score = style_balance * 0.1
+        # 平衡得分：越接近0.5（平衡）得分越高
+        balance_score = 1.0 - abs(focus - exploration) * 2
+        style_score = max(0, balance_score) * 10
 
-        return (energy_score + compression_score + migration_score + style_score) * 100
+        total_score = energy_score + compression_score + migration_score + style_score
+
+        # 🆕 调试输出
+        print(
+            f"  效率计算: 能耗{energy_score:.1f} + 压缩{compression_score:.1f} + 迁移{migration_score:.1f} + 风格{style_score:.1f} = {total_score:.1f}")
+        print(
+            f"    压缩: 事件{compression_events}, 高质量{high_quality_compressions}, 强度{avg_compression_strength:.3f}")
+        print(f"    迁移: 事件{migration_events}, 类型{migration_types}, 效率{avg_migration_efficiency:.3f}")
+
+        return total_score
 
     def _perform_cluster_analysis(self, df: pd.DataFrame) -> Dict:
         """执行聚类分析"""
@@ -209,7 +263,7 @@ class MultiPersonAnalyzer:
         print(f"✅ 人群分析结果已保存: {filename}")
 
     def _analyze_compression_quality(self, df: pd.DataFrame) -> List[Dict]:
-        """分析压缩质量对比"""
+        """分析压缩质量对比 - 修复版本"""
         stats = []
 
         # 按学习类型分组分析
@@ -217,52 +271,89 @@ class MultiPersonAnalyzer:
             for cluster_id in df['学习类型'].unique():
                 cluster_data = df[df['学习类型'] == cluster_id]
 
+                total_compressions = cluster_data['压缩事件数'].sum()
+                high_quality_compressions = cluster_data['高质量压缩数'].sum()
+
+                # 🆕 修复：正确计算高质量压缩比例
+                if total_compressions > 0:
+                    high_quality_ratio = high_quality_compressions / total_compressions * 100
+                else:
+                    high_quality_ratio = 0
+
+                # 🆕 修复：压缩效率得分计算
+                avg_compression_strength = cluster_data['平均压缩强度'].mean()
+                compression_efficiency = high_quality_ratio * avg_compression_strength / 100
+
                 stats.append({
                     '分组': f'学习类型{cluster_id}',
                     '平均压缩事件数': round(cluster_data['压缩事件数'].mean(), 1),
                     '平均压缩强度': round(cluster_data['平均压缩强度'].mean(), 3),
-                    '高质量压缩比例': round(cluster_data['高质量压缩数'].sum() / cluster_data['压缩事件数'].sum() * 100,
-                                            1) if cluster_data['压缩事件数'].sum() > 0 else 0,
-                    '压缩效率得分': round(
-                        cluster_data['高质量压缩数'].mean() / max(cluster_data['压缩事件数'].mean(), 1) * 100, 1)
+                    '高质量压缩比例': round(high_quality_ratio, 1),
+                    '压缩效率得分': round(compression_efficiency, 1)  # 现在是0-1范围的得分
                 })
 
         # 总体统计
+        total_compressions_all = df['压缩事件数'].sum()
+        high_quality_compressions_all = df['高质量压缩数'].sum()
+
+        if total_compressions_all > 0:
+            high_quality_ratio_all = high_quality_compressions_all / total_compressions_all * 100
+        else:
+            high_quality_ratio_all = 0
+
+        avg_compression_strength_all = df['平均压缩强度'].mean()
+        compression_efficiency_all = high_quality_ratio_all * avg_compression_strength_all / 100
+
         stats.append({
             '分组': '全体平均',
             '平均压缩事件数': round(df['压缩事件数'].mean(), 1),
             '平均压缩强度': round(df['平均压缩强度'].mean(), 3),
-            '高质量压缩比例': round(df['高质量压缩数'].sum() / df['压缩事件数'].sum() * 100, 1) if df[
-                                                                                                       '压缩事件数'].sum() > 0 else 0,
-            '压缩效率得分': round(df['高质量压缩数'].mean() / max(df['压缩事件数'].mean(), 1) * 100, 1)
+            '高质量压缩比例': round(high_quality_ratio_all, 1),
+            '压缩效率得分': round(compression_efficiency_all, 1)
         })
 
         return stats
 
     def _analyze_migration_efficiency(self, df: pd.DataFrame) -> List[Dict]:
-        """分析迁移效率"""
+        """分析迁移效率 - 修复版本"""
         stats = []
 
         if '学习类型' in df.columns:
             for cluster_id in df['学习类型'].unique():
                 cluster_data = df[df['学习类型'] == cluster_id]
 
+                migration_events = cluster_data['迁移事件数'].sum()
+                migration_types = cluster_data['迁移类型数'].sum()
+
+                # 🆕 修复：迁移多样性得分计算
+                if migration_events > 0:
+                    migration_diversity = migration_types / migration_events * 100
+                else:
+                    migration_diversity = 0
+
                 stats.append({
                     '分组': f'学习类型{cluster_id}',
                     '平均迁移事件数': round(cluster_data['迁移事件数'].mean(), 1),
                     '平均迁移类型数': round(cluster_data['迁移类型数'].mean(), 1),
                     '平均迁移效率': round(cluster_data['平均迁移效率'].mean(), 3),
-                    '迁移多样性得分': round(
-                        cluster_data['迁移类型数'].mean() / max(cluster_data['迁移事件数'].mean(), 1) * 100, 1)
+                    '迁移多样性得分': round(migration_diversity, 1)
                 })
 
         # 总体统计
+        migration_events_all = df['迁移事件数'].sum()
+        migration_types_all = df['迁移类型数'].sum()
+
+        if migration_events_all > 0:
+            migration_diversity_all = migration_types_all / migration_events_all * 100
+        else:
+            migration_diversity_all = 0
+
         stats.append({
             '分组': '全体平均',
             '平均迁移事件数': round(df['迁移事件数'].mean(), 1),
             '平均迁移类型数': round(df['迁移类型数'].mean(), 1),
             '平均迁移效率': round(df['平均迁移效率'].mean(), 3),
-            '迁移多样性得分': round(df['迁移类型数'].mean() / max(df['迁移事件数'].mean(), 1) * 100, 1)
+            '迁移多样性得分': round(migration_diversity_all, 1)
         })
 
         return stats
@@ -338,3 +429,233 @@ class MultiPersonAnalyzer:
 
         except Exception as e:
             print(f"⚠️ 生成可视化时出错: {e}")
+
+    #聚类分组相关性
+    def analyze_cluster_correlations(self, df: pd.DataFrame) -> Dict:
+        """分析每个聚类内部的特征相关性"""
+        cluster_correlations = {}
+
+        if '学习类型' not in df.columns:
+            return cluster_correlations
+
+        features = ['专注力', '探索性', '记忆持久性', '抽象能力', '跨领域能力']
+        target = '综合学习效率'
+
+        for cluster_id in sorted(df['学习类型'].unique()):
+            cluster_data = df[df['学习类型'] == cluster_id]
+
+            if len(cluster_data) < 3:  # 至少需要3个样本
+                continue
+
+            correlations = {}
+            for feature in features:
+                if feature in cluster_data.columns and target in cluster_data.columns:
+                    correlation = cluster_data[feature].corr(cluster_data[target])
+                    correlations[feature] = {
+                        '相关系数': round(correlation, 3),
+                        '相关性强度': '强' if abs(correlation) > 0.5 else '中等' if abs(correlation) > 0.3 else '弱',
+                        '影响方向': '正相关' if correlation > 0 else '负相关',
+                        '样本数量': len(cluster_data)
+                    }
+
+            cluster_correlations[f'学习类型{cluster_id}'] = correlations
+
+        return cluster_correlations
+
+    #方差分析
+    def perform_anova_analysis(self, df: pd.DataFrame) -> Dict:
+        """执行多因素方差分析"""
+        if '学习类型' not in df.columns:
+            return {}
+
+        try:
+            # 单因素方差分析：学习类型对学习效率的影响
+            groups = [df[df['学习类型'] == i]['综合学习效率'].values
+                      for i in sorted(df['学习类型'].unique())
+                      if len(df[df['学习类型'] == i]) >= 2]
+
+            if len(groups) >= 2:
+                f_stat, p_value = stats.f_oneway(*groups)
+                anova_result = {
+                    'F统计量': round(f_stat, 3),
+                    'P值': round(p_value, 5),
+                    '显著性': '显著' if p_value < 0.05 else '不显著'
+                }
+            else:
+                anova_result = {'错误': '分组样本不足'}
+
+            # 多因素方差分析：各学习特征对学习效率的影响
+            formula = '综合学习效率 ~ 专注力 + 探索性 + 记忆持久性 + 抽象能力 + 跨领域能力'
+            model = ols(formula, data=df).fit()
+            anova_table = sm.stats.anova_lm(model, typ=2)
+
+            # 格式化结果
+            factor_anova = {}
+            for factor in anova_table.index:
+                factor_anova[factor] = {
+                    'F值': round(anova_table.loc[factor, 'F'], 3),
+                    'P值': round(anova_table.loc[factor, 'PR(>F)'], 5),
+                    '显著性': '显著' if anova_table.loc[factor, 'PR(>F)'] < 0.05 else '不显著'
+                }
+
+            return {
+                '学习类型方差分析': anova_result,
+                '多因素方差分析': factor_anova
+            }
+
+        except Exception as e:
+            print(f"方差分析出错: {e}")
+            return {'错误': str(e)}
+
+    def enhanced_population_analysis(self, df: pd.DataFrame, cluster_results: Dict,
+                                     training_mode: str, semantic_mode: str):
+        """增强的人群分析 - 确保返回4个值"""
+
+        # 原有的分析
+        self._save_population_analysis(df, cluster_results, training_mode, semantic_mode)
+        self._generate_population_visualizations(df, cluster_results, training_mode, semantic_mode)
+
+        # 🆕 新增分析
+        print("\n📊 增强分析结果:")
+        print("=" * 50)
+
+        # 1. 总体相关性
+        print("\n🔍 总体相关性分析:")
+        correlation_analysis = self._analyze_correlations(df)
+        for corr in correlation_analysis:
+            print(f"  {corr['学习特征']}: {corr['与学习效率相关性']} ({corr['相关性强度']}, {corr['影响方向']})")
+
+        # 2. 聚类内相关性
+        print("\n🎯 各学习类型内部相关性:")
+        cluster_correlations = self.analyze_cluster_correlations(df)
+        for cluster, correlations in cluster_correlations.items():
+            print(f"\n  {cluster}:")
+            for feature, corr_info in correlations.items():
+                print(f"    {feature}: {corr_info['相关系数']} ({corr_info['相关性强度']}, {corr_info['影响方向']})")
+
+        # 3. 方差分析
+        print("\n📈 方差分析结果:")
+        anova_results = self.perform_anova_analysis(df)
+
+        if '学习类型方差分析' in anova_results:
+            anova = anova_results['学习类型方差分析']
+            print(
+                f"  学习类型影响: F={anova.get('F统计量', 'N/A')}, p={anova.get('P值', 'N/A')} ({anova.get('显著性', 'N/A')})")
+
+        if '多因素方差分析' in anova_results:
+            print("  各因素影响:")
+            for factor, stats in anova_results['多因素方差分析'].items():
+                if factor != 'Residual':
+                    print(f"    {factor}: F={stats['F值']}, p={stats['P值']} ({stats['显著性']})")
+
+        # 保存增强分析结果
+        self._save_enhanced_analysis(df, cluster_correlations, anova_results,
+                                     training_mode, semantic_mode)
+
+        # 🆕 确保返回4个值
+        return df, cluster_results, cluster_correlations, anova_results
+
+    def _save_enhanced_analysis(self, df: pd.DataFrame, cluster_correlations: Dict,
+                                anova_results: Dict, training_mode: str, semantic_mode: str):
+        """保存增强分析结果"""
+        filename = f"{self.output_dir}/enhanced_analysis_{training_mode}_{semantic_mode}_{self.timestamp}.xlsx"
+
+        with pd.ExcelWriter(filename, engine='openpyxl') as writer:
+            # 1. 聚类相关性
+            cluster_corr_data = []
+            for cluster, correlations in cluster_correlations.items():
+                for feature, corr_info in correlations.items():
+                    cluster_corr_data.append({
+                        '学习类型': cluster,
+                        '学习特征': feature,
+                        '相关系数': corr_info['相关系数'],
+                        '相关性强度': corr_info['相关性强度'],
+                        '影响方向': corr_info['影响方向'],
+                        '样本数量': corr_info['样本数量']
+                    })
+
+            if cluster_corr_data:
+                pd.DataFrame(cluster_corr_data).to_excel(writer, sheet_name='聚类相关性', index=False)
+
+            # 2. 方差分析结果
+            anova_data = []
+            if '学习类型方差分析' in anova_results:
+                anova = anova_results['学习类型方差分析']
+                anova_data.append({
+                    '分析类型': '学习类型方差分析',
+                    '统计量': f"F={anova.get('F统计量', 'N/A')}",
+                    'P值': anova.get('P值', 'N/A'),
+                    '显著性': anova.get('显著性', 'N/A')
+                })
+
+            if '多因素方差分析' in anova_results:
+                for factor, stats in anova_results['多因素方差分析'].items():
+                    if factor != 'Residual':
+                        anova_data.append({
+                            '分析类型': f'因素分析-{factor}',
+                            '统计量': f"F={stats['F值']}",
+                            'P值': stats['P值'],
+                            '显著性': stats['显著性']
+                        })
+
+            if anova_data:
+                pd.DataFrame(anova_data).to_excel(writer, sheet_name='方差分析', index=False)
+
+            # 3. 学习类型对比
+            if '学习类型' in df.columns:
+                type_comparison = df.groupby('学习类型').agg({
+                    '综合学习效率': ['mean', 'std', 'count'],
+                    '专注力': 'mean',
+                    '探索性': 'mean',
+                    '记忆持久性': 'mean',
+                    '抽象能力': 'mean',
+                    '跨领域能力': 'mean'
+                }).round(3)
+
+                type_comparison.to_excel(writer, sheet_name='学习类型对比')
+
+        print(f"✅ 增强分析结果已保存: {filename}")
+
+    # 在 multi_person_analyzer.py 中添加兼容性方法
+    def analyze_population_performance_compatible(self, training_mode: str, semantic_mode: str):
+        """兼容性方法 - 确保返回2个值用于旧代码"""
+        results = self.analyze_population_performance(training_mode, semantic_mode)
+
+        if len(results) == 4:
+            # 只返回前2个值用于兼容
+            df, cluster_results, _, _ = results
+            return df, cluster_results
+        elif len(results) == 2:
+            return results
+        else:
+            print(f"❌ 意外的返回值数量: {len(results)}")
+            return pd.DataFrame(), {}
+
+    def _validate_metrics_data(self, metrics: Dict) -> bool:
+        """验证指标数据的合理性"""
+        # 检查压缩数据
+        compression_events = metrics.get('压缩事件数', 0)
+        if compression_events > 10000:  # 压缩事件数不应过多
+            print(f"⚠️ 警告: 压缩事件数异常高: {compression_events}")
+            return False
+
+        # 检查迁移数据
+        migration_events = metrics.get('迁移事件数', 0)
+        if migration_events > 20000:  # 迁移事件数不应过多
+            print(f"⚠️ 警告: 迁移事件数异常高: {migration_events}")
+            return False
+
+        # 检查压缩强度范围
+        compression_strength = metrics.get('平均压缩强度', 0)
+        if not (0 <= compression_strength <= 1):
+            print(f"⚠️ 警告: 压缩强度超出范围: {compression_strength}")
+            return False
+
+        # 检查迁移效率范围
+        migration_efficiency = metrics.get('平均迁移效率', 0)
+        if not (0 <= migration_efficiency <= 1):
+            print(f"⚠️ 警告: 迁移效率超出范围: {migration_efficiency}")
+            return False
+
+        return True
+
