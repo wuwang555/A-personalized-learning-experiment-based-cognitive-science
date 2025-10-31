@@ -123,7 +123,7 @@ def run_multi_person_test():
     confirm = input("\n确认开始多人测试? (按Enter开始，输入q退出): ").strip()
     if confirm.lower() in ['q', 'quit', 'exit']:
         print("多人测试已取消")
-        return
+        return None
 
     # 执行测试
     population_results = orchestrator.run_multi_person_test(multi_config)
@@ -138,12 +138,13 @@ def run_multi_person_test():
         print("❌ 多人测试没有产生有效结果")
         return {}
 
+
 def run_interactive_mode():
-    """交互式模式 - 使用新的协调器和交互处理器"""
+    """交互式模式 - 修复版本"""
     print("🧠 认知教育系统 - 交互式模式")
     print("=" * 50)
 
-    # 🆕 新增：多人测试选择
+    # 🆕 修复：多人测试选择
     print("\n请选择运行模式:")
     print("1. 单人训练模式")
     print("2. 多人测试模式")
@@ -151,7 +152,9 @@ def run_interactive_mode():
     mode_choice = input("请输入选择 (1-2, 默认1): ").strip()
 
     if mode_choice == '2':
-        return run_multi_person_test()
+        # 🆕 修复：直接调用函数，不使用 return
+        results = run_multi_person_test()
+        return results  # 🆕 返回结果而不是函数名
 
     # 原有的单人训练流程...
     print("\n🎯 启动单人训练模式")

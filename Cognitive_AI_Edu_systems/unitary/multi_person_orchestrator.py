@@ -1,6 +1,5 @@
 """
-多人测试协调器
-放在 unitary 文件夹中
+多人测试协调器 - 修复版本
 """
 
 import os
@@ -15,7 +14,7 @@ from utils.multi_person_analyzer import MultiPersonAnalyzer
 
 
 class MultiPersonOrchestrator:
-    """多人测试协调器"""
+    """多人测试协调器 - 修复版本"""
 
     def __init__(self, config_manager: ConfigManager):
         self.config = config_manager
@@ -23,7 +22,7 @@ class MultiPersonOrchestrator:
         self.analyzer = MultiPersonAnalyzer()
 
     def run_multi_person_test(self, multi_config: Dict) -> List[Dict]:
-        """运行多人测试"""
+        """运行多人测试 - 修复版本"""
         num_people = multi_config['num_people']
         training_mode = multi_config['training_mode']
         concept_type = multi_config['concept_type']
@@ -35,16 +34,24 @@ class MultiPersonOrchestrator:
         concepts = TrainingUtils.get_concept_set(concept_type)
 
         for i in range(num_people):
-            print(f"\n👤 测试用户 {i + 1}/{num_people}")
+            print(f"\n👤 测试用户 {i+1}/{num_people}")
 
             try:
                 # 生成随机学习风格
                 learning_profile = TrainingUtils.generate_random_learning_profile()
 
+                # 🆕 修复：确保使用正确的参数传递方式
+                custom_config = {
+                    'iterations': iterations,
+                    'learning_suggestions_level': 'brief'  # 多人测试使用简版建议
+                }
+
                 # 运行训练
                 raw_results = self.dispatcher.dispatch_training(
-                    training_mode, concepts, learning_profile,
-                    custom_config={'iterations': iterations}
+                    training_mode,
+                    concepts,
+                    learning_profile,
+                    custom_config
                 )
 
                 # 格式化结果
@@ -59,17 +66,20 @@ class MultiPersonOrchestrator:
                     'user_id': i + 1
                 })
 
-                print(f"   ✅ 用户{i + 1}测试完成")
+                print(f"   ✅ 用户{i+1}测试完成")
 
             except Exception as e:
-                print(f"   ❌ 用户{i + 1}测试失败: {e}")
+                print(f"   ❌ 用户{i+1}测试失败: {e}")
+                # 🆕 添加详细错误信息
+                import traceback
+                print(f"   详细错误: {traceback.format_exc()}")
                 continue
 
         return population_results
 
     def analyze_and_save_results(self, population_results: List[Dict],
-                                 training_mode: str, semantic_mode: str) -> Dict[str, Any]:
-        """分析并保存多人测试结果"""
+                                training_mode: str, semantic_mode: str) -> Dict[str, Any]:
+        """分析并保存多人测试结果 - 修复版本"""
         if not population_results:
             print("❌ 没有有效的测试结果可分析")
             return {}
@@ -79,6 +89,8 @@ class MultiPersonOrchestrator:
 
         # 执行分析
         print(f"\n📊 开始分析{len(population_results)}人测试结果...")
+
+        # 🆕 修复：使用 MultiPersonAnalyzer 的实例方法
         df, cluster_results = self.analyzer.analyze_population_performance(
             training_mode, semantic_mode
         )

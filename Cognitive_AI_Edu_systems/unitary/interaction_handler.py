@@ -142,7 +142,7 @@ class InteractionHandler:
 
     @staticmethod
     def get_multi_person_config() -> Dict:
-        """获取多人测试配置"""
+        """获取多人测试配置 - 修复版本"""
         print("\n👥 多人测试配置")
         print("-" * 30)
 
@@ -152,7 +152,8 @@ class InteractionHandler:
         except:
             num_people = 10
 
-        training_mode = InteractionHandler.get_training_mode_input()
+        # 🆕 修复：为多人测试单独提供训练模式选择，排除 'all' 模式
+        training_mode = InteractionHandler._get_multi_person_training_mode()
         concept_type = InteractionHandler.get_concept_type_input()
         iterations = InteractionHandler.get_iterations_input()
 
@@ -162,3 +163,16 @@ class InteractionHandler:
             'concept_type': concept_type,
             'iterations': iterations
         }
+
+    @staticmethod
+    def _get_multi_person_training_mode() -> str:
+        """获取多人测试的训练模式 - 排除 'all' 模式"""
+        print("\n请选择训练模式 (多人测试不支持'all'模式):")
+        print("1. 基础模式 (快速测试)")
+        print("2. AI优化模式 (个性化学习)")
+        print("3. 分支探索模式 (多策略优化)")
+        print("4. AI-分支混合模式")
+
+        mode_choice = input("请输入选择 (1-4, 默认2): ").strip()
+        mode_map = {'1': 'basic', '2': 'ai', '3': 'branch', '4': 'hybrid'}
+        return mode_map.get(mode_choice, 'ai')  # 默认使用 AI 模式
