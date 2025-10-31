@@ -12,7 +12,7 @@ from unitary.interaction_handler import InteractionHandler
 from unitary.training_utils import TrainingUtils
 from utils.data_saver import CognitiveDataSaver
 from utils.report_generator import ReportGenerator
-
+from unitary.multi_person_orchestrator import MultiPersonOrchestrator
 # 创建全局配置管理器实例
 config_manager = ConfigManager()
 
@@ -91,10 +91,70 @@ class TrainingOrchestrator:
         saver.save_from_training_result(result, concepts, self.config)
 
 
+def run_multi_person_test():
+    """运行多人测试模式"""
+    print("👥 启动多人测试模式")
+    print("=" * 50)
+
+    # 获取配置
+    interaction = InteractionHandler()
+    multi_config = interaction.get_multi_person_config()
+    semantic_mode = interaction.get_semantic_mode_input()
+
+    # 配置管理器
+    config_manager.set_semantic_mode(semantic_mode)
+    config_manager.set_training_mode(multi_config['training_mode'])
+    config_manager.set_concept_type(multi_config['concept_type'])
+    config_manager.set_iterations(multi_config['iterations'])
+
+    # 创建协调器
+    orchestrator = MultiPersonOrchestrator(config_manager)
+
+    # 显示配置摘要
+    print(f"\n📋 多人测试配置:")
+    print(f"  测试人数: {multi_config['num_people']}")
+    print(f"  训练模式: {multi_config['training_mode']}")
+    print(f"  概念集: {multi_config['concept_type']}")
+    print(f"  迭代次数: {multi_config['iterations']}")
+    print(f"  语义模式: {semantic_mode}")
+    print("=" * 50)
+
+    # 确认开始
+    confirm = input("\n确认开始多人测试? (按Enter开始，输入q退出): ").strip()
+    if confirm.lower() in ['q', 'quit', 'exit']:
+        print("多人测试已取消")
+        return
+
+    # 执行测试
+    population_results = orchestrator.run_multi_person_test(multi_config)
+
+    # 分析结果
+    if population_results:
+        results = orchestrator.analyze_and_save_results(
+            population_results, multi_config['training_mode'], semantic_mode
+        )
+        return results
+    else:
+        print("❌ 多人测试没有产生有效结果")
+        return {}
+
 def run_interactive_mode():
     """交互式模式 - 使用新的协调器和交互处理器"""
     print("🧠 认知教育系统 - 交互式模式")
     print("=" * 50)
+
+    # 🆕 新增：多人测试选择
+    print("\n请选择运行模式:")
+    print("1. 单人训练模式")
+    print("2. 多人测试模式")
+
+    mode_choice = input("请输入选择 (1-2, 默认1): ").strip()
+
+    if mode_choice == '2':
+        return run_multi_person_test()
+
+    # 原有的单人训练流程...
+    print("\n🎯 启动单人训练模式")
 
     # 使用交互处理器获取输入
     interaction = InteractionHandler()
@@ -224,6 +284,8 @@ def complete_comparison(semantic_mode='chinese', save_results=True, custom_confi
     learning_profile = TrainingUtils.generate_random_learning_profile()
 
     return orchestrator.run_comparison(concepts, learning_profile, save_results, custom_config)
+
+
 
 
 def main():

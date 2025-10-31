@@ -139,3 +139,26 @@ class InteractionHandler:
             pass
 
         return config
+
+    @staticmethod
+    def get_multi_person_config() -> Dict:
+        """获取多人测试配置"""
+        print("\n👥 多人测试配置")
+        print("-" * 30)
+
+        try:
+            num_people = int(input("测试人数 (默认10人): ") or "10")
+            num_people = max(3, min(50, num_people))  # 限制3-50人
+        except:
+            num_people = 10
+
+        training_mode = InteractionHandler.get_training_mode_input()
+        concept_type = InteractionHandler.get_concept_type_input()
+        iterations = InteractionHandler.get_iterations_input()
+
+        return {
+            'num_people': num_people,
+            'training_mode': training_mode,
+            'concept_type': concept_type,
+            'iterations': iterations
+        }

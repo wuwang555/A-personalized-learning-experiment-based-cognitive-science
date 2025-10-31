@@ -189,21 +189,21 @@ class TrainingUtils:
     @staticmethod
     def generate_random_learning_profile() -> Dict:
         """生成随机学习风格档案"""
-        # return {
-        #     'focus_strength': random.uniform(0.1,0.99),
-        #     'exploration_tendency': random.uniform(0.1,0.99),
-        #     'memory_persistence': random.uniform(0.1,0.99),
-        #     'abstraction_ability': random.uniform(0.1,0.99),
-        #     'cross_domain_facility': random.uniform(0.1,0.99)
-        # }
-
         return {
-            'focus_strength': 0.99,
-            'exploration_tendency': 0.99,
-            'memory_persistence': 0.99,
-            'abstraction_ability': 0.99,
-            'cross_domain_facility':0.99
+            'focus_strength': random.uniform(0.1,0.99),
+            'exploration_tendency': random.uniform(0.1,0.99),
+            'memory_persistence': random.uniform(0.1,0.99),
+            'abstraction_ability': random.uniform(0.1,0.99),
+            'cross_domain_facility': random.uniform(0.1,0.99)
         }
+
+        # return {
+        #     'focus_strength': 0.99,
+        #     'exploration_tendency': 0.99,
+        #     'memory_persistence': 0.99,
+        #     'abstraction_ability': 0.99,
+        #     'cross_domain_facility':0.99
+        # }
 
     @staticmethod
     def validate_training_result(result) -> bool:

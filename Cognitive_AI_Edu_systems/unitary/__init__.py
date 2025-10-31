@@ -1,7 +1,14 @@
 """
 统一工具模块 - 包含配置管理、训练分发和通用分析工具
 """
-
+from .common_utils import *
+from .config_manager import ConfigManager
+from .trainer_interface import TrainingResult, BaseTrainer
+from .training_dispatcher import TrainingDispatcher
+from .analysis_core import AnalysisCore
+from .interaction_handler import InteractionHandler
+from .training_utils import TrainingUtils
+from .multi_person_orchestrator import MultiPersonOrchestrator  # 新增
 # 延迟导入以避免循环依赖
 __all__ = [
     'AnalysisCore',
@@ -10,7 +17,8 @@ __all__ = [
     'InteractionHandler',
     'TrainingUtils',
     'BaseTrainer',
-    'TrainingResult'
+    'TrainingResult',
+    'MultiPersonOrchestrator'  # 新增
 ]
 
 def import_analysis_core():
