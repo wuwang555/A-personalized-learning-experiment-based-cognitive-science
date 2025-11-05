@@ -2,15 +2,12 @@
 多人测试协调器 - 修复版本
 """
 
-import os
-import pandas as pd
 from typing import Dict, List, Any
-from datetime import datetime
 
-from unitary.config_manager import ConfigManager
-from unitary.training_dispatcher import TrainingDispatcher
-from unitary.training_utils import TrainingUtils
-from utils.multi_person_analyzer import MultiPersonAnalyzer
+from unitary.config_unitary.config_manager import ConfigManager
+from unitary.trainer_unitary.training_dispatcher import TrainingDispatcher
+from unitary.trainer_unitary.training_utils import TrainingUtils
+from analysis.multi_person.multi_person_linear_analyzer import MultiPersonAnalyzer
 
 
 class MultiPersonOrchestrator:
