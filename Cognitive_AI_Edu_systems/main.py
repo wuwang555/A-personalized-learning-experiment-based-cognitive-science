@@ -4,12 +4,11 @@ import sys
 from typing import Dict, List
 
 # 新的导入 - 使用重构后的模块
-from unitary.config_manager import ConfigManager
-from unitary.trainer_interface import TrainingResult
-from unitary.analysis_core import AnalysisCore
-from unitary.training_dispatcher import TrainingDispatcher
+from unitary.config_unitary.config_manager import ConfigManager
+from unitary.trainer_unitary.trainer_interface import TrainingResult
+from unitary.trainer_unitary.training_dispatcher import TrainingDispatcher
 from unitary.interaction_handler import InteractionHandler
-from unitary.training_utils import TrainingUtils
+from unitary.trainer_unitary.training_utils import TrainingUtils
 from utils.data_saver import CognitiveDataSaver
 from utils.report_generator import ReportGenerator
 from unitary.multi_person_orchestrator import MultiPersonOrchestrator
@@ -92,7 +91,7 @@ class TrainingOrchestrator:
 
 
 def run_multi_person_test():
-    """运行多人测试模式"""
+    """运行多人测试模式 - 更新版本"""
     print("👥 启动多人测试模式")
     print("=" * 50)
 
@@ -131,13 +130,12 @@ def run_multi_person_test():
     # 分析结果
     if population_results:
         results = orchestrator.analyze_and_save_results(
-            population_results, multi_config['training_mode'], semantic_mode
+            population_results, multi_config['training_mode'], semantic_mode, multi_config
         )
         return results
     else:
         print("❌ 多人测试没有产生有效结果")
         return {}
-
 
 def run_interactive_mode():
     """交互式模式 - 修复版本"""

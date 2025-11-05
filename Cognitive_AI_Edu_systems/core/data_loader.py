@@ -2,10 +2,9 @@ import jieba
 import networkx as nx
 import math
 from typing import List, Dict
-from collections import defaultdict
-from config.semantic_config import SEMANTIC_SIMILARITY_CONFIG,SEMANTIC_CONFIG,META_STRUCTURE_MAP
-from config.chinese_semantic import CHINESE_SEMANTIC_RELATIONS,CHINESE_SEMANTIC_ENHANCEMENT,CHINESE_META_SEMANTICS,CHINESE_CONCEPT_HIERARCHY,CHINESE_META_STRUCTURE_MAP
-from config.concept_definitions import CORE_CONCEPT_DEFINITIONS,CONCEPT_DOMAINS
+from config.core_config.semantic_config import SEMANTIC_SIMILARITY_CONFIG,SEMANTIC_CONFIG,META_STRUCTURE_MAP
+from config.core_config.chinese_semantic import CHINESE_SEMANTIC_RELATIONS,CHINESE_SEMANTIC_ENHANCEMENT,CHINESE_META_SEMANTICS,CHINESE_CONCEPT_HIERARCHY,CHINESE_META_STRUCTURE_MAP
+from config.core_config.concept_definitions import CORE_CONCEPT_DEFINITIONS,CONCEPT_DOMAINS
 class CognitiveGraphDataset:
     def __init__(self, semantic_mode=None):
         self.concept_definitions = CORE_CONCEPT_DEFINITIONS
@@ -360,27 +359,35 @@ class CognitiveGraphDataset:
             return similarity
 
     def build_initial_graph(self, concepts: Dict) -> nx.Graph:
-        """构建初始完全图 - 使用增强相似度"""
+        """保守优化：只添加相似度计算缓存"""
         G = nx.Graph()
         concept_names = list(concepts.keys())
 
-        # 添加节点
+        # 添加节点（原有逻辑）
         for concept in concept_names:
             G.add_node(concept,
                        definition=concepts[concept]['definition'],
                        domain=concepts[concept]['domain'],
                        meta_features=concepts[concept]['meta_features'])
 
-        # 添加边（完全图）
+        # 添加边（完全图）- 唯一优化：缓存相似度计算
         edge_count = 0
+        similarity_cache = {}  # 本地缓存，不改变类状态
+
         for i, concept1 in enumerate(concept_names):
             for concept2 in concept_names[i + 1:]:
-                similarity = self.calculate_concept_similarity(
-                    concepts[concept1], concepts[concept2]
-                )
+                # 缓存相似度计算
+                cache_key = (concept1, concept2)
+                if cache_key not in similarity_cache:
+                    similarity = self.calculate_concept_similarity(
+                        concepts[concept1], concepts[concept2]
+                    )
+                    similarity_cache[cache_key] = similarity
+                else:
+                    similarity = similarity_cache[cache_key]
 
-                if similarity > 0.05:  # 降低阈值，建立更多连接
-                    # 相似度越高，认知能耗越低（权重越小）
+                if similarity > 0.05:  # 保持原有阈值
+                    # 保持原有能量计算逻辑
                     energy = 2.0 - similarity * 1.5
                     energy = max(0.3, min(2.0, energy))
 

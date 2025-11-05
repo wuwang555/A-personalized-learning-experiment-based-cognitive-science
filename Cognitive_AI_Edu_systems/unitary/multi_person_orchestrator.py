@@ -3,12 +3,12 @@
 """
 
 from typing import Dict, List, Any
-
+import pandas as pd
 from unitary.config_unitary.config_manager import ConfigManager
 from unitary.trainer_unitary.training_dispatcher import TrainingDispatcher
 from unitary.trainer_unitary.training_utils import TrainingUtils
-from analysis.multi_person.multi_person_linear_analyzer import MultiPersonAnalyzer
-
+from analysis.multi_person.multi_person_linear_analyzer import MultiPersonLinearAnalyzer
+from analysis.multi_person.multi_person_analysis_orchestrator import MultiPersonAnalysisOrchestrator
 
 class MultiPersonOrchestrator:
     """多人测试协调器 - 修复版本"""
@@ -16,10 +16,10 @@ class MultiPersonOrchestrator:
     def __init__(self, config_manager: ConfigManager):
         self.config = config_manager
         self.dispatcher = TrainingDispatcher(config_manager)
-        self.analyzer = MultiPersonAnalyzer()
+        self.analysis_orchestrator = MultiPersonAnalysisOrchestrator(config_manager)  # 使用新的协调器
 
     def run_multi_person_test(self, multi_config: Dict) -> List[Dict]:
-        """运行多人测试 - 修复版本"""
+        """运行多人测试 - 最终版本"""
         num_people = multi_config['num_people']
         training_mode = multi_config['training_mode']
         concept_type = multi_config['concept_type']
@@ -31,13 +31,13 @@ class MultiPersonOrchestrator:
         concepts = TrainingUtils.get_concept_set(concept_type)
 
         for i in range(num_people):
-            print(f"\n👤 测试用户 {i+1}/{num_people}")
+            print(f"\n👤 测试用户 {i + 1}/{num_people}")
 
             try:
                 # 生成随机学习风格
                 learning_profile = TrainingUtils.generate_random_learning_profile()
 
-                # 🆕 修复：确保使用正确的参数传递方式
+                # 配置训练参数
                 custom_config = {
                     'iterations': iterations,
                     'learning_suggestions_level': 'brief'  # 多人测试使用简版建议
@@ -63,11 +63,10 @@ class MultiPersonOrchestrator:
                     'user_id': i + 1
                 })
 
-                print(f"   ✅ 用户{i+1}测试完成")
+                print(f"   ✅ 用户{i + 1}测试完成")
 
             except Exception as e:
-                print(f"   ❌ 用户{i+1}测试失败: {e}")
-                # 🆕 添加详细错误信息
+                print(f"   ❌ 用户{i + 1}测试失败: {e}")
                 import traceback
                 print(f"   详细错误: {traceback.format_exc()}")
                 continue
@@ -75,55 +74,43 @@ class MultiPersonOrchestrator:
         return population_results
 
     def analyze_and_save_results(self, population_results: List[Dict],
-                                 training_mode: str, semantic_mode: str) -> Dict[str, Any]:
-        """分析并保存多人测试结果 - 最终修复版本"""
+                                 training_mode: str, semantic_mode: str,
+                                 multi_config: Dict) -> Dict[str, Any]:
+        """分析并保存多人测试结果 - 确保传递所有必要参数"""
         if not population_results:
             print("❌ 没有有效的测试结果可分析")
             return {}
 
-        # 添加结果到分析器
-        self.analyzer.add_population_results(population_results)
-
-        # 执行分析
         print(f"\n📊 开始分析{len(population_results)}人测试结果...")
 
-        # 🆕 使用兼容方法确保稳定性
+        # 使用新的分析协调器，传递所有必要参数
+        comprehensive_results = self.analysis_orchestrator.perform_comprehensive_analysis(
+            population_results=population_results,
+            training_mode=training_mode,
+            semantic_mode=semantic_mode,
+            num_people=multi_config['num_people'],
+            iterations=multi_config['iterations']
+        )
+
+        # 保存原始数据
+        if 'metrics_dataframe' in comprehensive_results:
+            self._save_raw_data(comprehensive_results['metrics_dataframe'],
+                                comprehensive_results.get('save_directory', ''))
+
+        print(f"🎉 多人测试分析完成!")
+        if 'save_directory' in comprehensive_results:
+            print(f"📁 所有结果保存在: {comprehensive_results['save_directory']}")
+
+        return comprehensive_results
+
+    def _save_raw_data(self, df: pd.DataFrame, base_dir: str):
+        """保存原始数据"""
+        if not base_dir or df.empty:
+            return
+
         try:
-            # 首先尝试获取完整分析结果
-            full_results = self.analyzer.analyze_population_performance(
-                training_mode, semantic_mode
-            )
-
-            # 根据返回值数量处理
-            if len(full_results) == 4:
-                df, cluster_results, cluster_correlations, anova_results = full_results
-            elif len(full_results) == 2:
-                df, cluster_results = full_results
-                # 🆕 如果没有增强分析结果，尝试单独计算
-                cluster_correlations = self.analyzer.analyze_cluster_correlations(df)
-                anova_results = self.analyzer.perform_anova_analysis(df)
-            else:
-                print(f"❌ 分析结果返回值数量异常: {len(full_results)}")
-                return {}
-
+            raw_data_file = f"{base_dir}/raw_data/原始指标数据.xlsx"
+            df.to_excel(raw_data_file, index=False)
+            print(f"✅ 原始数据已保存: {raw_data_file}")
         except Exception as e:
-            print(f"❌ 分析过程中出错: {e}")
-            # 回退到基础分析
-            print("🔄 回退到基础分析...")
-            df, cluster_results = self.analyzer.analyze_population_performance_compatible(
-                training_mode, semantic_mode
-            )
-            cluster_correlations = {}
-            anova_results = {}
-
-        print(f"\n🎉 多人测试分析完成!")
-        if cluster_results:
-            print(f"📈 识别出 {len(cluster_results)} 种学习类型")
-
-        return {
-            'population_results': population_results,
-            'analysis_df': df,
-            'cluster_results': cluster_results,
-            'cluster_correlations': cluster_correlations,
-            'anova_results': anova_results
-        }
+            print(f"❌ 保存原始数据时出错: {e}")

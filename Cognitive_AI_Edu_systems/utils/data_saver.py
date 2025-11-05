@@ -1,22 +1,18 @@
 import pandas as pd
-import numpy as np
 import json
-from typing import Dict, List, Any, Tuple
+from typing import Dict, List, Any
 import os
 from datetime import datetime
-from advisors.learning_advisor import LearningAdvisor
-from advisors.efficiency_advisor import EfficiencyAdvisor
-from unitary.config_manager import ConfigManager
-from unitary.trainer_interface import TrainingResult
-from unitary.analysis_core import AnalysisCore
+from unitary.config_unitary.config_manager import ConfigManager
+from unitary.trainer_unitary.trainer_interface import TrainingResult
+from analysis.analysis_core import AnalysisCore
 from utils.report_generator import ReportGenerator
-from utils.debug_utils import debug_save_parameters
 
 
 class CognitiveDataSaver:
     """简化版的认知数据保存器"""
 
-    def __init__(self, output_dir="cognitive_results"):
+    def __init__(self, output_dir="result\\cognitive_results"):
         self.base_output_dir = output_dir
         self.output_dir = output_dir
         os.makedirs(output_dir, exist_ok=True)

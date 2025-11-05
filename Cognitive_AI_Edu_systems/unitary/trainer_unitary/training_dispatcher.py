@@ -4,8 +4,8 @@
 """
 
 from typing import Dict, List, Any
-from unitary.config_manager import ConfigManager
-from unitary.trainer_interface import BaseTrainer, TrainingResult
+from unitary.config_unitary.config_manager import ConfigManager
+from unitary.trainer_unitary.trainer_interface import BaseTrainer, TrainingResult
 from trainers.train import CognitiveTrainer
 from trainers.AI_enhanced_trainer import AIEnhancedCognitiveTrainer
 from trainers.branch_enhanced_trainer import BranchEnhancedCognitiveTrainer

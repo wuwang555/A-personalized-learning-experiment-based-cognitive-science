@@ -2,13 +2,13 @@
 统一工具模块 - 包含配置管理、训练分发和通用分析工具
 """
 from .common_utils import *
-from .config_manager import ConfigManager
-from .trainer_interface import TrainingResult, BaseTrainer
-from .training_dispatcher import TrainingDispatcher
-from .analysis_core import AnalysisCore
+from unitary.config_unitary.config_manager import ConfigManager
+from unitary.trainer_unitary.trainer_interface import TrainingResult, BaseTrainer
+from unitary.trainer_unitary.training_dispatcher import TrainingDispatcher
+from analysis.analysis_core import AnalysisCore
 from .interaction_handler import InteractionHandler
-from .training_utils import TrainingUtils
-from .multi_person_orchestrator import MultiPersonOrchestrator  # 新增
+from unitary.trainer_unitary.training_utils import TrainingUtils
+from unitary.multi_person_orchestrator import MultiPersonOrchestrator  # 新增
 # 延迟导入以避免循环依赖
 __all__ = [
     'AnalysisCore',
@@ -23,17 +23,17 @@ __all__ = [
 
 def import_analysis_core():
     """延迟导入 AnalysisCore"""
-    from .analysis_core import AnalysisCore
+    from analysis.analysis_core import AnalysisCore
     return AnalysisCore
 
 def import_config_manager():
     """延迟导入 ConfigManager"""
-    from .config_manager import ConfigManager
+    from unitary.config_unitary.config_manager import ConfigManager
     return ConfigManager
 
 def import_training_dispatcher():
     """延迟导入 TrainingDispatcher"""
-    from .training_dispatcher import TrainingDispatcher
+    from unitary.trainer_unitary.training_dispatcher import TrainingDispatcher
     return TrainingDispatcher
 
 def import_interaction_handler():
@@ -43,12 +43,12 @@ def import_interaction_handler():
 
 def import_training_utils():
     """延迟导入 TrainingUtils"""
-    from .training_utils import TrainingUtils
+    from unitary.trainer_unitary.training_utils import TrainingUtils
     return TrainingUtils
 
 def import_trainer_interface():
     """延迟导入训练器接口"""
-    from .trainer_interface import BaseTrainer, TrainingResult
+    from unitary.trainer_unitary.trainer_interface import BaseTrainer, TrainingResult
     return BaseTrainer, TrainingResult
 
 # 版本信息

@@ -2,10 +2,10 @@ import time
 from collections import defaultdict
 import jieba
 import numpy as np
-from config.network_config import NETWORK_CONFIG
-from config.semantic_config import META_STRUCTURE_MAP
-from config.concept_definitions import CONCEPT_DOMAINS,CORE_CONCEPT_DEFINITIONS
-from config.training_config import KEYWORD_CONFIG
+from config.core_config.network_config import NETWORK_CONFIG
+from config.core_config.semantic_config import META_STRUCTURE_MAP
+from config.core_config.concept_definitions import CONCEPT_DOMAINS,CORE_CONCEPT_DEFINITIONS
+from config.core_config.training_config import KEYWORD_CONFIG
 
 class SemanticConceptNetwork:
     """基于定义关键词的语义概念网络"""

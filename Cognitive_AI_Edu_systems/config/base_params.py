@@ -18,3 +18,5 @@ VARIATION_RANGES = {
     'migration_bias': (-0.05, 0.05),
     'learning_rate_variation': (0.05, 0.15)
 }
+
+#########AAAIIIIAAIIAIAIAIAIIAIAIAI人工智能

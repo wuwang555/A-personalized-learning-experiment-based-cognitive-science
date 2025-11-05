@@ -4,10 +4,9 @@
 """
 
 from typing import Dict, List
-from unitary.config_manager import ConfigManager
-from unitary.trainer_interface import TrainingResult
-from unitary.training_dispatcher import TrainingDispatcher
-from unitary.training_utils import TrainingUtils
+from unitary.config_unitary.config_manager import ConfigManager
+from unitary.trainer_unitary.trainer_interface import TrainingResult
+from unitary.trainer_unitary.training_dispatcher import TrainingDispatcher
 from utils.data_saver import CognitiveDataSaver
 from utils.report_generator import ReportGenerator
 

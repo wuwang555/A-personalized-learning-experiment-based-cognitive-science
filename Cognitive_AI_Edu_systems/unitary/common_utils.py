@@ -1,4 +1,4 @@
-from unitary.analysis_core import AnalysisCore
+from analysis.analysis_core import AnalysisCore
 
 # 保持向后兼容的导出
 calculate_efficiency_score = AnalysisCore.calculate_efficiency_score

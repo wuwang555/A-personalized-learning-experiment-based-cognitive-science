@@ -148,7 +148,7 @@ class InteractionHandler:
 
         try:
             num_people = int(input("测试人数 (默认10人): ") or "10")
-            num_people = max(3, min(50, num_people))  # 限制3-50人
+            num_people = max(3, min(1000, num_people))  # 限制3-50人
         except:
             num_people = 10
 

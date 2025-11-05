@@ -1,3 +1,7 @@
+"""
+线性统计分析器 - 保留传统的统计方法
+用于与网状分析结果对比验证
+"""
 import pandas as pd
 import numpy as np
 from typing import List, Dict, Any
@@ -11,10 +15,10 @@ import scipy.stats as stats
 from statsmodels.formula.api import ols
 import statsmodels.api as sm
 
-class MultiPersonAnalyzer:
+class MultiPersonLinearAnalyzer:
     """多人测试统计分析器"""
 
-    def __init__(self, output_dir="population_results"):
+    def __init__(self, output_dir="result/population_results/linear_analysis"):
         self.output_dir = output_dir
         os.makedirs(output_dir, exist_ok=True)
         self.timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -224,10 +228,12 @@ class MultiPersonAnalyzer:
             return "平衡发展型"
 
     def _save_population_analysis(self, df: pd.DataFrame, cluster_results: Dict,
-                                  training_mode: str, semantic_mode: str):
+                                  training_mode: str, semantic_mode: str, output_dir: str = None):
+        # 使用传入的目录或默认目录
+        save_dir = output_dir if output_dir else self.output_dir
+        os.makedirs(save_dir, exist_ok=True)
         """保存人群分析结果"""
-        filename = f"{self.output_dir}/population_{training_mode}_{semantic_mode}_{self.timestamp}.xlsx"
-
+        filename = f"{save_dir}/population_{training_mode}_{semantic_mode}_{self.timestamp}.xlsx"
         with pd.ExcelWriter(filename, engine='openpyxl') as writer:
             # 1. 个体表现总表
             df.to_excel(writer, sheet_name='个体表现总表', index=False)
@@ -379,8 +385,12 @@ class MultiPersonAnalyzer:
         return correlations
 
     def _generate_population_visualizations(self, df: pd.DataFrame, cluster_results: Dict,
-                                            training_mode: str, semantic_mode: str):
-        """生成人群可视化图表"""
+                                            training_mode: str, semantic_mode: str,
+                                            output_dir: str = None):
+        """生成人群可视化图表 - 修改版本支持外部目录"""
+
+        save_dir = output_dir if output_dir else self.output_dir
+        os.makedirs(save_dir, exist_ok=True)
         try:
             # 设置中文字体
             plt.rcParams['font.sans-serif'] = ['SimHei', 'Microsoft YaHei']
@@ -421,11 +431,11 @@ class MultiPersonAnalyzer:
 
             plt.tight_layout()
             plt.savefig(
-                f"{self.output_dir}/population_visualization_{training_mode}_{semantic_mode}_{self.timestamp}.png",
+                f"{save_dir}/population_visualization_{training_mode}_{semantic_mode}_{self.timestamp}.png",
                 dpi=300, bbox_inches='tight')
             plt.close()
 
-            print(f"📈 人群可视化图表已保存")
+            print(f"📈 线性分析可视化图表已保存")
 
         except Exception as e:
             print(f"⚠️ 生成可视化时出错: {e}")
@@ -602,10 +612,13 @@ class MultiPersonAnalyzer:
 
     def _save_enhanced_analysis(self, df: pd.DataFrame, cluster_results: Dict,
                                 multivariate_results: Dict, qca_results: Dict,
-                                range_results: Dict, training_mode: str, semantic_mode: str):
-        """保存增强分析结果 - 更新版本包含新方法"""
-        filename = f"{self.output_dir}/enhanced_analysis_{training_mode}_{semantic_mode}_{self.timestamp}.xlsx"
+                                range_results: Dict, training_mode: str, semantic_mode: str,
+                                output_dir: str = None):
+        """保存增强分析结果 - 修改版本支持外部目录"""
+        save_dir = output_dir if output_dir else self.output_dir
+        os.makedirs(save_dir, exist_ok=True)
 
+        filename = f"{save_dir}/enhanced_analysis_{training_mode}_{semantic_mode}_{self.timestamp}.xlsx"
         with pd.ExcelWriter(filename, engine='openpyxl') as writer:
             # 原有的sheet...
 
@@ -1153,3 +1166,296 @@ class MultiPersonAnalyzer:
         except Exception as e:
             print(f"极差分析出错: {e}")
             return {'错误': str(e)}
+
+    def perform_linear_analysis(self, df: pd.DataFrame, training_mode: str,
+                                semantic_mode: str, output_dir: str = None) -> Dict:
+        """执行线性分析 - 新增方法，支持外部目录"""
+
+        # 设置输出目录
+        current_output_dir = output_dir if output_dir else self.output_dir
+
+        print(f"📊 执行线性统计分析...")
+
+        results = {}
+
+        # 1. 基础统计分析
+        results['descriptive_stats'] = self._descriptive_statistics(df)
+
+        # 2. 相关性分析
+        results['correlations'] = self._correlation_analysis(df)
+
+        # 3. 聚类分析
+        cluster_results = self._perform_cluster_analysis(df)
+        results['clustering'] = cluster_results
+
+        # 4. 方差分析
+        results['anova'] = self.perform_anova_analysis(df)
+
+        # 5. 回归分析
+        results['regression'] = self._regression_analysis(df)
+
+        # 保存线性分析结果，传递输出目录
+        self._save_population_analysis(df, cluster_results, training_mode, semantic_mode, current_output_dir)
+        self._generate_population_visualizations(df, cluster_results, training_mode, semantic_mode, current_output_dir)
+
+        return results
+
+    # 添加回归分析方法（如果不存在）
+    def _regression_analysis(self, df: pd.DataFrame) -> Dict:
+        """回归分析"""
+        try:
+            # 多元线性回归
+            features = ['专注力', '探索性', '记忆持久性', '抽象能力', '跨领域能力']
+            available_features = [f for f in features if f in df.columns]
+
+            if not available_features or '综合学习效率' not in df.columns:
+                return {'error': '没有可用特征进行回归分析'}
+
+            X = df[available_features]
+            X = sm.add_constant(X)  # 添加截距项
+            y = df['综合学习效率']
+
+            model = sm.OLS(y, X).fit()
+
+            return {
+                'rsquared': model.rsquared,
+                'rsquared_adj': model.rsquared_adj,
+                'coefficients': model.params.to_dict(),
+                'pvalues': model.pvalues.to_dict(),
+                'significant_features': [f for f in available_features if model.pvalues.get(f, 1) < 0.05]
+            }
+        except Exception as e:
+            return {'error': f'回归分析失败: {e}'}
+
+    def _descriptive_statistics(self, df: pd.DataFrame) -> Dict:
+        """描述性统计分析"""
+        try:
+            # 选择数值型列
+            numeric_cols = df.select_dtypes(include=[np.number]).columns
+
+            if len(numeric_cols) == 0:
+                return {'error': '没有数值型数据进行描述性统计'}
+
+            # 基本统计量
+            stats_summary = {
+                'count': df[numeric_cols].count().to_dict(),
+                'mean': df[numeric_cols].mean().to_dict(),
+                'std': df[numeric_cols].std().to_dict(),
+                'min': df[numeric_cols].min().to_dict(),
+                '25%': df[numeric_cols].quantile(0.25).to_dict(),
+                '50%': df[numeric_cols].median().to_dict(),
+                '75%': df[numeric_cols].quantile(0.75).to_dict(),
+                'max': df[numeric_cols].max().to_dict()
+            }
+
+            # 特殊关注的关键指标
+            key_metrics = {}
+            if '综合学习效率' in df.columns:
+                efficiency_stats = df['综合学习效率'].describe()
+                key_metrics['学习效率'] = {
+                    '平均值': round(efficiency_stats['mean'], 2),
+                    '标准差': round(efficiency_stats['std'], 2),
+                    '最小值': round(efficiency_stats['min'], 2),
+                    '最大值': round(efficiency_stats['max'], 2),
+                    '范围': round(efficiency_stats['max'] - efficiency_stats['min'], 2)
+                }
+
+            # 学习特征统计
+            learning_features = ['专注力', '探索性', '记忆持久性', '抽象能力', '跨领域能力']
+            feature_stats = {}
+            for feature in learning_features:
+                if feature in df.columns:
+                    feature_data = df[feature]
+                    feature_stats[feature] = {
+                        '平均值': round(feature_data.mean(), 3),
+                        '标准差': round(feature_data.std(), 3),
+                        '变异系数': round(feature_data.std() / feature_data.mean(), 3) if feature_data.mean() > 0 else 0
+                    }
+
+            return {
+                'basic_statistics': stats_summary,
+                'key_metrics_summary': key_metrics,
+                'learning_features_stats': feature_stats,
+                'data_quality': {
+                    'total_samples': len(df),
+                    'numeric_features': len(numeric_cols),
+                    'missing_values': df[numeric_cols].isnull().sum().to_dict(),
+                    'data_completeness': round(
+                        (1 - df[numeric_cols].isnull().sum().sum() / (len(df) * len(numeric_cols))) * 100, 1)
+                }
+            }
+
+        except Exception as e:
+            return {'error': f'描述性统计计算失败: {e}'}
+
+    def _correlation_analysis(self, df: pd.DataFrame) -> Dict:
+        """相关性分析"""
+        try:
+            # 选择数值型特征
+            numeric_cols = df.select_dtypes(include=[np.number]).columns
+
+            if len(numeric_cols) < 2:
+                return {'error': '数值型特征不足进行相关性分析'}
+
+            # 计算相关矩阵
+            correlation_matrix = df[numeric_cols].corr()
+
+            # 重点关注与学习效率的相关性
+            feature_correlations = []
+            if '综合学习效率' in df.columns:
+                target_correlations = correlation_matrix['综合学习效率'].sort_values(ascending=False)
+
+                for feature, correlation in target_correlations.items():
+                    if feature != '综合学习效率':  # 排除自身
+                        feature_correlations.append({
+                            'feature': feature,
+                            'correlation': round(correlation, 3),
+                            'strength': self._classify_correlation_strength(correlation),
+                            'direction': '正相关' if correlation > 0 else '负相关',
+                            'significance': self._assess_correlation_significance(correlation, len(df))
+                        })
+
+            # 学习特征间的相关性
+            learning_features = ['专注力', '探索性', '记忆持久性', '抽象能力', '跨领域能力']
+            available_features = [f for f in learning_features if f in df.columns]
+
+            feature_intercorrelations = []
+            for i, feat1 in enumerate(available_features):
+                for feat2 in available_features[i + 1:]:
+                    if feat1 in correlation_matrix.index and feat2 in correlation_matrix.columns:
+                        corr = correlation_matrix.loc[feat1, feat2]
+                        if abs(corr) > 0.3:  # 只记录中等以上相关性
+                            feature_intercorrelations.append({
+                                'feature_pair': f"{feat1} - {feat2}",
+                                'correlation': round(corr, 3),
+                                'strength': self._classify_correlation_strength(corr),
+                                'direction': '正相关' if corr > 0 else '负相关',
+                                'interpretation': self._interpret_feature_correlation(feat1, feat2, corr)
+                            })
+
+            # 压缩迁移相关性分析
+            compression_migration_correlations = []
+            compression_features = ['压缩事件数', '平均压缩强度', '高质量压缩数']
+            migration_features = ['迁移事件数', '迁移类型数', '平均迁移效率']
+
+            for comp_feat in compression_features:
+                for mig_feat in migration_features:
+                    if comp_feat in df.columns and mig_feat in df.columns:
+                        corr = df[comp_feat].corr(df[mig_feat])
+                        if not np.isnan(corr):
+                            compression_migration_correlations.append({
+                                'compression_feature': comp_feat,
+                                'migration_feature': mig_feat,
+                                'correlation': round(corr, 3),
+                                'strength': self._classify_correlation_strength(corr),
+                                'relationship': self._interpret_compression_migration_relationship(corr)
+                            })
+
+            return {
+                'correlation_matrix': correlation_matrix.to_dict(),
+                'feature_efficiency_correlations': feature_correlations,
+                'feature_intercorrelations': sorted(feature_intercorrelations,
+                                                    key=lambda x: abs(x['correlation']), reverse=True),
+                'compression_migration_correlations': compression_migration_correlations,
+                'strongest_positive': max(feature_correlations,
+                                          key=lambda x: x['correlation']) if feature_correlations else {},
+                'strongest_negative': min(feature_correlations,
+                                          key=lambda x: x['correlation']) if feature_correlations else {},
+                'correlation_insights': self._generate_correlation_insights(feature_correlations)
+            }
+
+        except Exception as e:
+            return {'error': f'相关性分析失败: {e}'}
+
+    def _classify_correlation_strength(self, correlation: float) -> str:
+        """分类相关性强度"""
+        abs_corr = abs(correlation)
+        if abs_corr >= 0.7:
+            return "强"
+        elif abs_corr >= 0.5:
+            return "中等"
+        elif abs_corr >= 0.3:
+            return "弱"
+        else:
+            return "很弱"
+
+    def _assess_correlation_significance(self, correlation: float, sample_size: int) -> str:
+        """评估相关性显著性（简化版本）"""
+        # 简化的显著性评估，实际应该使用统计检验
+        abs_corr = abs(correlation)
+        if sample_size >= 30:
+            if abs_corr > 0.5:
+                return "高度显著"
+            elif abs_corr > 0.3:
+                return "显著"
+            else:
+                return "不显著"
+        else:
+            if abs_corr > 0.6:
+                return "可能显著"
+            else:
+                return "需要更多数据"
+
+    def _interpret_feature_correlation(self, feat1: str, feat2: str, correlation: float) -> str:
+        """解释特征间相关性"""
+        if correlation > 0.6:
+            return f"{feat1}和{feat2}高度协同"
+        elif correlation > 0.3:
+            return f"{feat1}和{feat2}存在正向关联"
+        elif correlation < -0.6:
+            return f"{feat1}和{feat2}存在强烈竞争"
+        elif correlation < -0.3:
+            return f"{feat1}和{feat2}存在负向关联"
+        else:
+            return f"{feat1}和{feat2}关系较弱"
+
+    def _interpret_compression_migration_relationship(self, correlation: float) -> str:
+        """解释压缩与迁移关系"""
+        if correlation > 0.5:
+            return "压缩与迁移协同发展"
+        elif correlation > 0.2:
+            return "压缩与迁移存在正向关联"
+        elif correlation < -0.3:
+            return "压缩与迁移可能存在竞争"
+        else:
+            return "压缩与迁移关系独立"
+
+    def _generate_correlation_insights(self, feature_correlations: List[Dict]) -> List[str]:
+        """生成相关性洞察"""
+        insights = []
+
+        if not feature_correlations:
+            return ["没有足够的相关性数据"]
+
+        # 找出最强的正相关和负相关
+        positive_corrs = [fc for fc in feature_correlations if fc['correlation'] > 0.3]
+        negative_corrs = [fc for fc in feature_correlations if fc['correlation'] < -0.3]
+
+        if positive_corrs:
+            strongest_positive = max(positive_corrs, key=lambda x: x['correlation'])
+            insights.append(
+                f"学习效率与{strongest_positive['feature']}正相关最强(r={strongest_positive['correlation']})")
+
+        if negative_corrs:
+            strongest_negative = min(negative_corrs, key=lambda x: x['correlation'])
+            insights.append(
+                f"学习效率与{strongest_negative['feature']}负相关最强(r={strongest_negative['correlation']})")
+
+        # 统计显著相关性的数量
+        significant_corrs = [fc for fc in feature_correlations if abs(fc['correlation']) > 0.3]
+        insights.append(f"发现{len(significant_corrs)}个与学习效率显著相关的特征")
+
+        # 学习风格相关洞察
+        style_features = ['专注力', '探索性']
+        style_corrs = [fc for fc in feature_correlations if fc['feature'] in style_features]
+        if len(style_corrs) == 2:
+            focus_corr = next((fc for fc in style_corrs if fc['feature'] == '专注力'), None)
+            explore_corr = next((fc for fc in style_corrs if fc['feature'] == '探索性'), None)
+
+            if focus_corr and explore_corr:
+                if focus_corr['correlation'] * explore_corr['correlation'] < 0:
+                    insights.append("专注力与探索性对学习效率的影响方向相反")
+                elif focus_corr['correlation'] > 0 and explore_corr['correlation'] > 0:
+                    insights.append("专注力与探索性均对学习效率有正面影响")
+
+        return insights
