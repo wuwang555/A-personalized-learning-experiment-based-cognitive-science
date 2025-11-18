@@ -1,5 +1,3 @@
-import torch
-import torch.nn as nn
 import networkx as nx
 import numpy as np
 from typing import Dict, List, Tuple

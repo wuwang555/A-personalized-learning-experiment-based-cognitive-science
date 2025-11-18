@@ -1,0 +1,99 @@
+# ========================== 系统相关文件 ==========================
+# Windows 系统临时文件
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Mac 系统临时文件
+.DS_Store
+.Spotlight-V100
+.Trashes
+
+# 临时文件通用规则
+*.tmp
+*~
+*.swp
+*.swo
+
+# ========================== Python 项目相关 ==========================
+# 编译产物
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# 虚拟环境（常用名称全覆盖）
+venv/
+env/
+ENV/
+.venv/
+.env/
+env.bak/
+venv.bak/
+
+# 测试相关
+.pytest_cache/
+.coverage
+htmlcov/
+.nosetests.xml
+coverage.xml
+*.cover
+.tox/
+noxfile.py
+noxfile.pyc
+.nox/
+
+# Jupyter Notebook 缓存（如果用到）
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/*
+
+# ========================== PyCharm IDE 相关 ==========================
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+logs/
+
+# PyCharm 实验数据（本地文件，不提交）
+Pycharm实验数据.docx
+
+# ========================== 项目自定义忽略 ==========================
+# 配置文件（如果包含敏感信息，如密钥、本地路径）
+Cognitive_AI_Edu_systems/config/*.ini
+Cognitive_AI_Edu_systems/config/*.json
+Cognitive_AI_Edu_systems/config/*.yaml
+
+# 结果文件（本地运行产生的结果，不提交）
+Cognitive_AI_Edu_systems/result/*
+
+# 日志文件
+*.log
+Cognitive_AI_Edu_systems/logs/
+
+# 与现实的接口（开发中）
+Cognitive_AI_Edu_systems/ai_enhancement/*
+
+#未完善的基础论文
+article/认知的几何与动力学图论2.docx
+
+# 临时数据/缓存
+*.cache/
+tmp/

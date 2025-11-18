@@ -6,11 +6,6 @@
 from typing import Dict, List, Any
 from unitary.config_unitary.config_manager import ConfigManager
 from unitary.trainer_unitary.trainer_interface import BaseTrainer, TrainingResult
-from trainers.train import CognitiveTrainer
-from trainers.AI_enhanced_trainer import AIEnhancedCognitiveTrainer
-from trainers.branch_enhanced_trainer import BranchEnhancedCognitiveTrainer
-from trainers.hybrid_trainer import HybridCognitiveTrainer
-
 
 class TrainingDispatcher:
     """统一训练模式分发器"""
@@ -21,12 +16,16 @@ class TrainingDispatcher:
     def create_trainer(self, mode: str, learning_profile: Dict = None) -> BaseTrainer:
         """创建训练器实例"""
         if mode == 'basic':
+            from trainers.train import CognitiveTrainer
             return CognitiveTrainer()
         elif mode == 'ai':
+            from trainers.AI_enhanced_trainer import AIEnhancedCognitiveTrainer
             return AIEnhancedCognitiveTrainer(learning_profile)
         elif mode == 'branch':
+            from trainers.branch_enhanced_trainer import BranchEnhancedCognitiveTrainer
             return BranchEnhancedCognitiveTrainer(learning_profile)
         elif mode == 'hybrid':
+            from trainers.hybrid_trainer import HybridCognitiveTrainer
             return HybridCognitiveTrainer(learning_profile)
         else:
             raise ValueError(f"未知的训练模式: {mode}")

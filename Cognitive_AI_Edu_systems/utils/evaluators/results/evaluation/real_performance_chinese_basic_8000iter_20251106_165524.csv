@@ -1,0 +1,2 @@
+﻿semantic_mode,training_mode,improvement_percent,final_energy,initial_energy,stability_score,compression_count,avg_compression_strength,migration_count,avg_migration_efficiency,learning_speed,overall_score,iterations,is_real_data
+chinese,basic,24.44599041590386,0.8278034428693274,1.095644622206228,0.9854090382158557,2836,0.6242896909187353,688,0.6915194760204848,0.8708912098273448,0.7358403205342975,8001,True
