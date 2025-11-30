@@ -47,12 +47,6 @@ except ImportError:
     from questionnaire_ai_torch.interfaces.enhanced_questionnaire import EnhancedQuestionnaire
 from questionnaire_ai_torch.utils.residual_calibrator import ResidualCalibrator
 
-try:
-    from data_transformers import SafeDataTransformer, DataFlowDiagnoser
-    SAFE_TRANSFORMER_AVAILABLE = True
-except ImportError:
-    SAFE_TRANSFORMER_AVAILABLE = False
-    print("⚠️ 安全转换器不可用，使用传统转换")
 
 
 
@@ -61,9 +55,7 @@ class InteractiveQuestionnaire:
 
     def __init__(self):
         self.analyzer = QuestionnaireAnalyzer()
-
-        # 🎯 预先构建完整的语义网络（包含所有预定义概念）
-        self.semantic_network = self._build_complete_semantic_network()
+        self.semantic_network = self._build_simple_semantic_network()
 
         # 🎯 基于完整网络初始化所有组件
         if self.semantic_network and len(self.semantic_network.concept_definitions) > 0:
@@ -101,52 +93,27 @@ class InteractiveQuestionnaire:
             'semantic_analysis': {}
         }
 
-    def _build_complete_semantic_network(self):
-        """🎯 预先构建包含所有预定义概念的完整语义网络"""
+    def _build_simple_semantic_network(self):
+        """🆕 构建简化语义网络"""
         try:
             from core.semantic_network import EnhancedSemanticConceptNetwork
-
-            print("🌐 构建完整语义网络...")
             network = EnhancedSemanticConceptNetwork()
-
-            # 添加所有预定义概念
-            concept_count = self._add_all_predefined_concepts(network)
-
-            # 构建网络连接
+            # 只添加核心概念
+            core_concepts = {
+                '机器学习': '通过算法让计算机从数据中学习模式的技术',
+                '算法': '解决问题的明确步骤和规则序列',
+                '神经网络': '模仿人脑神经元结构的计算模型',
+                '数据结构': '计算机中组织和存储数据的方式',
+                '编程': '编写计算机程序的过程',
+                '人工智能': '让机器模拟人类智能行为的技术'
+            }
+            for concept, definition in core_concepts.items():
+                network.add_concept_definition(concept, definition, "core")
             network.build_comprehensive_network()
-
-            # 统计网络规模
-            node_count = len(network.concept_definitions)
-            edge_count = 0
-            if hasattr(network, 'semantic_network'):
-                edge_count = sum(len(neighbors) for neighbors in network.semantic_network.values()) // 2
-
-            print(f"✅ 完整语义网络构建完成: {node_count}个概念, {edge_count}个连接")
             return network
-
         except Exception as e:
-            print(f"❌ 完整网络构建失败: {e}")
-            return self._build_fallback_network()
-
-    def _add_all_predefined_concepts(self, network):
-        """🎯 添加所有预定义概念到网络"""
-        concept_count = 0
-        try:
-            # 尝试从配置文件导入
-            from config.core_config.concept_definitions import CORE_CONCEPT_DEFINITIONS
-
-            for concept, definition in CORE_CONCEPT_DEFINITIONS.items():
-                network.add_concept_definition(concept, definition, "predefined")
-                concept_count += 1
-
-            print(f"   📚 从配置添加 {concept_count} 个概念")
-
-        except ImportError:
-            # 如果配置文件不可用，使用硬编码概念
-            print("   ⚠️ 无法导入配置，使用内置概念库")
-            concept_count = self._add_hardcoded_concepts(network)
-
-        return concept_count
+            print(f"⚠️ 简化网络构建失败: {e}")
+            return None
 
     def _add_hardcoded_concepts(self, network):
         """🎯 添加硬编码的核心概念"""
@@ -194,167 +161,26 @@ class InteractiveQuestionnaire:
         print("⚠️ 使用回退模式，语义分析功能受限")
 
     def run_enhanced_questionnaire(self):
-        """运行增强版智能问卷 - 终极修复版本"""
+        """🆕 简化版本 - 直接返回增强问卷原始报告"""
         if not self.enhanced_questionnaire:
-            print("❌ 增强问卷不可用，使用标准问卷")
             return self.run_complete_questionnaire()
 
-        print("\n" + "=" * 60)
-        print("           🧠 智能增强问卷模式")
-        print("=" * 60)
-
         try:
-            # 🆕 直接运行增强问卷，不进行复杂的组件检查
             report = self.enhanced_questionnaire.run_enhanced_questionnaire()
-
-            if report:
-                print("✅ 增强问卷分析完成")
-
-                # 🆕 简化语义分析结果保存
-                if isinstance(report, dict):
-                    self._save_semantic_analysis_results(report)
-
-                # 🆕 直接转换，如果失败就返回最小有效响应
-                try:
-                    standard_results = self._convert_enhanced_to_standard(report)
-                    print("✅ 增强问卷结果转换成功")
-                    return standard_results
-                except Exception as conversion_error:
-                    print(f"❌ 增强问卷结果转换失败: {conversion_error}")
-                    # 🆕 返回一个有效的最小响应，而不是None
-                    return self._create_minimal_valid_response()
-            else:
-                print("❌ 增强问卷运行失败，使用标准问卷")
-                return self.run_complete_questionnaire()
-
+            return report  # 🆕 直接返回原始报告
         except Exception as e:
-            print(f"❌ 增强问卷运行出错: {e}")
-            import traceback
-            traceback.print_exc()
+            print(f"增强问卷失败: {e}")
             return self.run_complete_questionnaire()
 
-    def _create_fallback_result(self, enhanced_report: Dict) -> Dict:
-        """🆕 创建回退结果，当转换失败时使用"""
-        # 🆕 创建一个基本的结果结构，避免完全失败
-        return {
-            'learning_goals': {
-                'extracted_concepts': enhanced_report.get('analyzed_concepts', []),
-                'learning_path': enhanced_report.get('recommendations', {})
-            },
-            'learning_style': {
-                'style_classification': 'balanced',
-                'parameters': {
-                    'focus_strength': 0.5,
-                    'exploration_tendency': 0.5,
-                    'memory_persistence': 0.55,
-                    'abstraction_ability': 0.55,
-                    'cross_domain_facility': 0.5
-                },
-                'identified_strengths': [],
-                'learning_recommendations': ['建议提供更多描述以获得更准确分析'],
-                'semantic_enhanced': False
-            },
-            'concept_descriptions': enhanced_report.get('user_responses', {}).get('concept_descriptions', {}),
-            'user_info': enhanced_report.get('user_info', {}),
-            'semantic_analysis': self.user_responses.get('semantic_analysis', {})
-        }
+    def quick_enhanced_assessment(self, target_concepts: List[str] = None):
+        """可以简化为直接返回原始报告"""
+        if not self.enhanced_questionnaire:
+            return self.quick_learning_style_only()
 
-    def _save_semantic_analysis_results(self, report: Dict):
-        """🆕 保存语义分析结果 - 添加类型检查"""
-        try:
-            # 🆕 确保我们只保存字典类型的数据
-            if 'network_analysis' in report and isinstance(report['network_analysis'], dict):
-                self.user_responses['semantic_analysis']['network_analysis'] = report['network_analysis']
-
-            if 'analysis_statistics' in report and isinstance(report['analysis_statistics'], dict):
-                self.user_responses['semantic_analysis']['statistics'] = report['analysis_statistics']
-
-        except Exception as e:
-            print(f"⚠️ 保存语义分析结果时出错: {e}")
-            # 🆕 不抛出异常，避免影响主流程
-
-    def _convert_enhanced_to_standard(self, enhanced_report: Dict) -> Dict:
-        """将增强问卷结果转换为标准格式 - 使用安全转换器"""
-        print("🔄 转换增强问卷结果到标准格式...")
-
-        if not SAFE_TRANSFORMER_AVAILABLE:
-            print("⚠️ 安全转换器不可用，使用传统转换")
-            return self._legacy_convert_enhanced_to_standard(enhanced_report)
-
-        try:
-            # 🆕 使用安全转换器
-            transformer = SafeDataTransformer()
-            result = transformer.transform_enhanced_to_training_safe(enhanced_report)
-
-            if result.get('fallback_mode'):
-                print("⚠️ 安全转换器使用回退模式，数据可能不完整")
-                # 在回退模式下，使用传统转换作为补充
-                legacy_result = self._legacy_convert_enhanced_to_standard(enhanced_report)
-                if legacy_result:
-                    result.update({
-                        'components': legacy_result.get('components', {}),
-                        'personalized_config': legacy_result.get('personalized_config', {})
-                    })
-            else:
-                print("✅ 安全转换器转换成功")
-
-            return result
-
-        except Exception as e:
-            print(f"❌ 安全转换器失败: {e}")
-            print("🔄 回退到传统转换")
-            return self._legacy_convert_enhanced_to_standard(enhanced_report)
-
-    def _legacy_convert_enhanced_to_standard(self, enhanced_report: Dict) -> Dict:
-        """传统转换方法 - 作为回退"""
-        print("🔄 使用传统转换方法...")
-
-        try:
-            # 🎯 安全地提取参数
-            final_parameters = self._safe_extract_parameters(enhanced_report)
-
-            # 🎯 构建标准响应
-            standard_responses = {
-                'learning_goals': {
-                    'extracted_concepts': enhanced_report.get('analyzed_concepts', []),
-                    'learning_path': enhanced_report.get('learning_path', {})
-                },
-                'learning_style': {
-                    'style_classification': enhanced_report.get('learning_style', {}).get('style', 'balanced'),
-                    'parameters': final_parameters,
-                    'identified_strengths': enhanced_report.get('recommendations', {}).get('leverage_strengths', []),
-                    'learning_recommendations': enhanced_report.get('recommendations', {}).get('learning_strategies',
-                                                                                               []),
-                    'understanding_consistency': self._analyze_understanding_consistency(
-                        enhanced_report.get('concept_understanding', {}).get('concept_scores', {})
-                    ),
-                    'semantic_enhanced': True
-                },
-                'concept_descriptions': enhanced_report.get('user_responses', {}).get('concept_descriptions', {}),
-                'user_info': enhanced_report.get('user_info', {}),
-                'semantic_analysis': self.user_responses.get('semantic_analysis', {})
-            }
-
-            return standard_responses
-
-        except Exception as e:
-            print(f"❌ 传统转换方法失败: {e}")
-            return self._create_minimal_valid_response()
-
-    def _safe_extract_parameters(self, enhanced_report: Dict) -> Dict:
-        """安全地提取参数"""
-        # 🎯 尝试从多个来源获取参数
-        sources = [
-            enhanced_report.get('final_parameters'),
-            enhanced_report.get('learning_style', {}).get('parameters'),
-            enhanced_report.get('baseline_parameters')
-        ]
-
-        for params in sources:
-            if self._is_valid_parameter_dict(params):
-                return self._ensure_numeric_parameters(params)
-
-        return self._get_default_parameters()
+        print("\n🚀 快速智能评估")
+        report = self.enhanced_questionnaire.quick_assessment(target_concepts)
+        # 🆕 直接返回原始报告
+        return report
 
     def _ensure_numeric_parameters(parameters: Dict) -> Dict:
         """确保所有参数都是数值类型"""
@@ -386,87 +212,6 @@ class InteractiveQuestionnaire:
             'memory_persistence': 0.55,
             'abstraction_ability': 0.55,
             'cross_domain_facility': 0.5
-        }
-
-    def _is_valid_parameter_dict(self, params) -> bool:
-        """检查参数字典是否有效"""
-        if not isinstance(params, dict):
-            return False
-
-        required = ['focus_strength', 'exploration_tendency', 'memory_persistence',
-                    'abstraction_ability', 'cross_domain_facility']
-
-        return (all(param in params for param in required) and
-                all(isinstance(params[param], (int, float)) for param in required))
-
-    def _get_default_learning_style(self) -> Dict:
-        """🆕 获取默认学习风格"""
-        return {
-            'style_classification': 'balanced',
-            'parameters': {
-                'focus_strength': 0.5,
-                'exploration_tendency': 0.5,
-                'memory_persistence': 0.55,
-                'abstraction_ability': 0.55,
-                'cross_domain_facility': 0.5
-            },
-            'identified_strengths': [],
-            'learning_recommendations': ['建议提供更多描述以获得更准确分析'],
-            'semantic_enhanced': False
-        }
-
-    def _create_minimal_valid_response(self) -> Dict:
-        """🆕 创建最小有效响应"""
-        return {
-            'learning_goals': {
-                'extracted_concepts': [],
-                'learning_path': {}
-            },
-            'learning_style': self._get_default_learning_style(),
-            'concept_descriptions': {},
-            'user_info': {},
-            'semantic_analysis': {}
-        }
-
-    def _extract_learning_style(self, enhanced_report: Dict) -> Dict:
-        """从增强报告中提取学习风格 - 彻底修复字典运算问题"""
-        learning_style = enhanced_report.get('learning_style', {})
-        concept_scores = enhanced_report.get('concept_understanding', {}).get('concept_scores', {})
-
-        # 🆕 修复：直接获取参数，避免复杂的调整逻辑
-        parameters = {}
-
-        # 🆕 方法1：直接从学习风格获取参数
-        if 'parameters' in learning_style and isinstance(learning_style['parameters'], dict):
-            parameters = learning_style['parameters'].copy()
-        # 🆕 方法2：从最终参数获取
-        elif 'final_parameters' in enhanced_report and isinstance(enhanced_report['final_parameters'], dict):
-            parameters = enhanced_report['final_parameters'].copy()
-        # 🆕 方法3：使用默认参数
-        else:
-            parameters = {
-                'focus_strength': 0.5,
-                'exploration_tendency': 0.5,
-                'memory_persistence': 0.55,
-                'abstraction_ability': 0.55,
-                'cross_domain_facility': 0.5
-            }
-
-        # 🆕 修复：确保所有参数都是数值类型
-        for param in list(parameters.keys()):
-            if not isinstance(parameters[param], (int, float)):
-                print(f"⚠️ 参数 {param} 类型错误: {type(parameters[param])}，使用默认值")
-                parameters[param] = 0.5
-
-        # 🆕 修复：直接返回，避免调用有问题的调整方法
-        return {
-            'style_classification': learning_style.get('style', 'balanced'),
-            'parameters': parameters,  # 🆕 直接使用获取到的参数
-            'identified_strengths': enhanced_report.get('recommendations', {}).get('leverage_strengths', []),
-            'learning_recommendations': enhanced_report.get('recommendations', {}).get('learning_strategies', []),
-            'understanding_consistency': self._analyze_understanding_consistency(concept_scores),
-            'semantic_enhanced': True,
-            'network_density': enhanced_report.get('network_analysis', {}).get('network_density', 0)
         }
 
     def _analyze_understanding_consistency(self, concept_scores: Dict[str, float]) -> float:
@@ -578,14 +323,6 @@ class InteractiveQuestionnaire:
         else:
             return 'A'
 
-    def quick_enhanced_assessment(self, target_concepts: List[str] = None):
-        """快速增强评估"""
-        if not self.enhanced_questionnaire:
-            return self.quick_learning_style_only()
-
-        print("\n🚀 快速智能评估")
-        report = self.enhanced_questionnaire.quick_assessment(target_concepts)
-        return self._convert_enhanced_to_standard(report) if report else None
 
     def _ask_single_question(self, question: Dict, category: str):
         """询问单个问题 - 修复多选题处理"""

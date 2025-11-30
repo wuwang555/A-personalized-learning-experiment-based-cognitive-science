@@ -33,40 +33,7 @@ except ImportError as e:
     QUESTIONNAIRE_AVAILABLE = False
     ENHANCED_QUESTIONNAIRE_AVAILABLE = False
 
-# 🆕 添加转换器导入
-try:
-    # 添加转换器路径到系统路径
-    current_dir = os.path.dirname(os.path.abspath(__file__))
-    transformers_dir = os.path.join(current_dir, 'data_transformers')
-    if transformers_dir not in sys.path:
-        sys.path.insert(0, transformers_dir)
 
-    from data_transformers import QuestionnaireTransformer, TrainingAdapter, ParameterValidator
-
-    DATA_TRANSFORMERS_AVAILABLE = True
-    print("✅ 数据转换器加载成功")
-except ImportError as e:
-    print(f"⚠️ 数据转换器导入失败: {e}")
-    DATA_TRANSFORMERS_AVAILABLE = False
-
-from data_transformers import QuestionnaireTransformer, TrainingAdapter, ParameterValidator ,SafeDataTransformer,DataFlowDiagnoser
-
-
-try:
-    from data_transformers.data_diagnosis_tool import DataFlowDiagnoser
-    from data_transformers.safe_data_transformer import SafeDataTransformer
-    SAFE_TRANSFORMER_AVAILABLE = True
-    print("✅ 安全数据转换器加载成功")
-except ImportError as e:
-    print(f"⚠️ 安全数据转换器导入失败: {e}")
-    SAFE_TRANSFORMER_AVAILABLE = False
-
-try:
-    from data_transformers.test.emergency_fix_v2 import install_global_ensure_numeric_fix, safe_ensure_numeric_parameters_wrapper
-    install_global_ensure_numeric_fix()
-    print("✅ 全局错误修复已安装")
-except Exception as e:
-    print(f"⚠️ 全局错误修复安装失败: {e}")
 
 # 创建全局配置管理器实例
 config_manager = ConfigManager()
@@ -86,34 +53,37 @@ class TrainingOrchestrator:
     def run_training(self, mode: str, concepts: List[str], learning_profile: Dict = None,
                      save_results: bool = False, custom_config: Dict = None,
                      questionnaire_results: Dict = None) -> TrainingResult:
-        """运行指定模式的训练 - 集成增强问卷结果"""
-        # 🆕 验证和修复学习参数
-        if learning_profile:
-            learning_profile = validate_learning_profile(learning_profile)
+        """运行指定模式的训练 - 简化参数处理"""
 
-        # 🆕 使用增强问卷结果优化训练配置
-        if questionnaire_results and questionnaire_results.get('success', False):
-            print("🎯 使用问卷分析结果优化训练...")
-            enhanced_config = self._enhance_config_with_enhanced_questionnaire(
-                custom_config, questionnaire_results, mode
-            )
-            custom_config = enhanced_config
+        # 🆕 简化的参数确定逻辑
+        final_learning_profile = self._get_final_learning_profile(learning_profile, questionnaire_results)
+        final_custom_config = self._get_final_custom_config(custom_config, questionnaire_results, mode)
+
+        print(f"🎯 训练配置 - 模式: {mode}, 概念数: {len(concepts)}")
+        if questionnaire_results:
+            print(f"  个性化: 使用问卷分析结果")
+            # 显示简要的学习参数
+            for param, value in final_learning_profile.items():
+                print(f"  {param}: {value:.3f}")
+        else:
+            print(f"  个性化: 使用默认参数")
 
         # 使用分发器执行训练
-        raw_results = self.dispatcher.dispatch_training(mode, concepts, learning_profile, custom_config)
+        raw_results = self.dispatcher.dispatch_training(mode, concepts, final_learning_profile, final_custom_config)
 
         # 格式化结果
-        result = self.dispatcher.format_training_result(raw_results, mode, learning_profile)
+        result = self.dispatcher.format_training_result(raw_results, mode, final_learning_profile)
 
-        # 🆕 添加增强问卷信息到结果
+        # 🆕 简化的问卷信息添加
         if questionnaire_results:
             result.questionnaire_used = True
+            # 直接从问卷数据中提取置信度
             result.analysis_confidence = questionnaire_results.get('overall_confidence', 0.5)
-            result.learning_style = questionnaire_results['components']['learning_style']
-            # 🆕 新增：添加歧义检测信息
-            if 'understanding_consistency' in questionnaire_results.get('components', {}).get('learning_style', {}):
-                result.understanding_consistency = questionnaire_results['components']['learning_style'][
-                    'understanding_consistency']
+            # 学习风格信息
+            if 'learning_style' in questionnaire_results:
+                result.learning_style = questionnaire_results['learning_style']
+            elif 'components' in questionnaire_results:
+                result.learning_style = questionnaire_results['components'].get('learning_style', {})
 
         # 保存结果
         if save_results:
@@ -121,123 +91,82 @@ class TrainingOrchestrator:
 
         return result
 
-    def _enhance_config_with_enhanced_questionnaire(self, custom_config: Dict,
-                                                    questionnaire_results: Dict, mode: str) -> Dict:
-        """使用增强问卷结果增强训练配置 - 完整修复"""
-        if custom_config is None:
-            custom_config = {}
+    def _get_final_learning_profile(self, learning_profile: Dict, questionnaire_results: Dict) -> Dict:
+        """🆕 获取最终学习参数 - 简化版本"""
+        # 🆕 优先级1：问卷数据中的学习参数
+        if questionnaire_results and 'learning_parameters' in questionnaire_results:
+            return questionnaire_results['learning_parameters']
 
-        # 🆕 添加参数验证
+        # 🆕 优先级2：传统问卷数据格式
+        if questionnaire_results:
+            traditional_params = self._extract_from_traditional_questionnaire(questionnaire_results)
+            if traditional_params:
+                return traditional_params
+
+        # 🆕 优先级3：传入的学习参数
+        if learning_profile:
+            return validate_learning_profile(learning_profile)
+
+        # 🆕 优先级4：默认参数
+        return self._get_default_parameters()
+
+    def _extract_from_traditional_questionnaire(self, questionnaire_results: Dict) -> Dict:
+        """🆕 从传统问卷数据中提取参数"""
         try:
-            if DATA_TRANSFORMERS_AVAILABLE:
-                validator = ParameterValidator()
-                # 验证关键参数
-                if 'components' in questionnaire_results and 'learning_style' in questionnaire_results['components']:
-                    learning_style = questionnaire_results['components']['learning_style']
-                    if 'parameters' in learning_style:
-                        validated_params = validator.validate_learning_parameters(
-                            learning_style['parameters'], "enhance_config.parameters"
-                        )
-                        # 使用验证后的参数
-                        custom_config['learning_parameters'] = validated_params
+            # 尝试从多个位置提取参数
+            sources = [
+                questionnaire_results.get('final_parameters'),
+                questionnaire_results.get('learning_style', {}).get('parameters'),
+                questionnaire_results.get('enhanced_data', {}).get('final_parameters'),
+                questionnaire_results.get('enhanced_data', {}).get('baseline_parameters'),
+                questionnaire_results.get('components', {}).get('learning_style', {}).get('parameters')
+            ]
+
+            for params in sources:
+                if params and self._is_valid_parameter_dict(params):
+                    return validate_learning_profile(params)
         except Exception as e:
-            print(f"⚠️ 配置增强参数验证失败: {e}")
+            print(f"  ⚠️ 传统问卷参数提取失败: {e}")
 
-        # 🆕 获取增强数据
-        enhanced_data = questionnaire_results.get('enhanced_data', {})
-        final_parameters = enhanced_data.get('final_parameters', {})
-        network_analysis = enhanced_data.get('network_analysis', {})
-        analyzed_concepts = enhanced_data.get('analyzed_concepts', [])
+        return None
 
-        # 🆕 获取个性化配置
-        personalized_config = questionnaire_results.get('personalized_config', {})
+    def _get_final_custom_config(self, custom_config: Dict, questionnaire_results: Dict, mode: str) -> Dict:
+        """🆕 获取最终自定义配置 - 简化版本"""
+        final_config = custom_config.copy() if custom_config else {}
 
-        # 🆕 基于理解一致性调整训练策略
-        understanding_consistency = questionnaire_results.get('components', {}).get('learning_style', {}).get(
-            'understanding_consistency', 0.7)
-        potential_ambiguities = questionnaire_results.get('components', {}).get('learning_style', {}).get(
-            'potential_ambiguities', [])
+        # 🆕 如果存在问卷结果，添加网络特征
+        if questionnaire_results:
+            network_features = questionnaire_results.get('network_features', {})
+            if network_features:
+                final_config['network_features'] = network_features
 
-        # 根据训练模式应用不同的增强
-        if mode == 'ai':
-            # AI模式：使用增强问卷的学习参数
-            custom_config['learning_parameters'] = final_parameters  # 🆕 使用最终参数
-            custom_config['personalized_strategies'] = personalized_config.get('recommended_strategies', [])
+            # 🆕 添加学习路径信息
+            learning_path = questionnaire_results.get('learning_path', {})
+            if learning_path:
+                final_config['learning_path'] = learning_path
 
-            # 🆕 基于网络特征调整AI训练
-            network_density = network_analysis.get('network_density', 0.5)
-            if network_density > 0.6:
-                custom_config['structured_learning'] = True
-                custom_config['hierarchical_progression'] = True
-            elif network_density < 0.4:
-                custom_config['exploratory_learning'] = True
-                custom_config['broad_exploration'] = True
+        return final_config
 
-            # 🆕 基于理解一致性调整AI训练
-            if understanding_consistency < 0.6:
-                custom_config['focus_reinforcement'] = True  # 理解不一致时加强聚焦
-                custom_config['ambiguity_resolution'] = potential_ambiguities
-                custom_config['step_by_step_learning'] = True
+    def _is_valid_parameter_dict(self, params) -> bool:
+        """检查参数字典是否有效"""
+        if not isinstance(params, dict):
+            return False
 
-        elif mode == 'branch':
-            # 分支模式：使用问卷的学习重点
-            focus_areas = personalized_config.get('focus_areas', [])
-            if focus_areas:
-                custom_config['learning_focus'] = focus_areas[:3]  # 🆕 使用具体领域
+        required_params = ['focus_strength', 'exploration_tendency', 'memory_persistence',
+                           'abstraction_ability', 'cross_domain_facility']
 
-            # 🆕 基于歧义检测和网络特征调整分支策略
-            if potential_ambiguities:
-                custom_config['clarification_branches'] = True
-                custom_config['ambiguity_focused_branches'] = potential_ambiguities[:2]
+        return (all(param in params for param in required_params) and
+                all(isinstance(params[param], (int, float)) for param in required_params))
 
-            # 🆕 基于网络连接性调整分支复杂度
-            network_connections = network_analysis.get('total_connections', 0)
-            if network_connections > 20:
-                custom_config['complex_branching'] = True
-            else:
-                custom_config['simple_branching'] = True
-
-        elif mode == 'hybrid':
-            # 混合模式：综合应用问卷信息
-            custom_config['difficulty_adjustment'] = personalized_config.get('difficulty_adjustment', 1.0)
-            custom_config['learning_pace'] = personalized_config.get('learning_pace', 'standard')
-
-            # 🆕 基于网络特征和理解一致性调整混合策略
-            network_size = network_analysis.get('network_size', 0)
-            custom_config['adaptive_focus'] = understanding_consistency < 0.7
-
-            if network_size > 30:
-                custom_config['comprehensive_integration'] = True
-            else:
-                custom_config['focused_integration'] = True
-
-        # 🆕 添加增强问卷元数据
-        custom_config['enhanced_questionnaire_analysis'] = {
-            'method': questionnaire_results.get('analysis_method', 'enhanced_semantic_network'),
-            'confidence': questionnaire_results.get('overall_confidence', 0.5),
-            'style_classification': questionnaire_results['components']['learning_style']['style_classification'],
-            'understanding_consistency': understanding_consistency,
-            'potential_ambiguities': potential_ambiguities,
-            # 🆕 新增网络数据
-            'network_density': network_analysis.get('network_density', 0.5),
-            'network_size': network_analysis.get('network_size', 0),
-            'total_connections': network_analysis.get('total_connections', 0),
-            'predominant_patterns': network_analysis.get('predominant_cognitive_patterns', []),
-            'analyzed_concepts_count': len(analyzed_concepts),
-            'user_network_maturity': network_analysis.get('network_maturity', 'developing')
+    def _get_default_parameters(self) -> Dict:
+        """获取默认参数"""
+        return {
+            'focus_strength': 0.5,
+            'exploration_tendency': 0.5,
+            'memory_persistence': 0.55,
+            'abstraction_ability': 0.55,
+            'cross_domain_facility': 0.5
         }
-
-        # 🆕 添加学习路径配置
-        learning_path = enhanced_data.get('learning_path', {})
-        if learning_path:
-            custom_config['learning_path'] = {
-                'main_domain': learning_path.get('main_domain', 'cs'),
-                'recommended_concepts': learning_path.get('recommended_concepts', []),
-                'prerequisite_concepts': learning_path.get('prerequisite_concepts', []),
-                'cross_domain_links': learning_path.get('cross_domain_links', [])
-            }
-
-        return custom_config
 
 
     def run_comparison(self, concepts: List[str], learning_profile: Dict = None,
@@ -340,7 +269,7 @@ class TrainingOrchestrator:
 
 # 🆕 增强问卷相关功能
 def run_enhanced_questionnaire():
-    """运行增强版智能问卷"""
+    """运行增强版智能问卷 - 简化版本"""
     if not ENHANCED_QUESTIONNAIRE_AVAILABLE:
         print("❌ 增强问卷系统不可用")
         return None
@@ -351,7 +280,7 @@ def run_enhanced_questionnaire():
         # 🎯 先确保网络构建完成
         questionnaire = EnhancedQuestionnaire()
 
-        # 🎯 检查组件状态
+        # 🎯 简化的组件状态检查
         if not hasattr(questionnaire, 'concept_mapper') or questionnaire.concept_mapper is None:
             print("❌ 语义分析组件初始化失败，使用标准问卷")
             return run_standard_questionnaire()
@@ -360,16 +289,17 @@ def run_enhanced_questionnaire():
         enhanced_report = questionnaire.run_enhanced_questionnaire()
 
         if enhanced_report:
-            # 转换增强问卷结果为标准格式
-            standard_results = convert_enhanced_report(enhanced_report)
+            # 🆕 使用简单参数提取器替换复杂转换
+            training_data = extract_training_parameters(enhanced_report)
 
             print("✅ 增强问卷分析完成!")
-            display_enhanced_insights(enhanced_report)
+            # 🆕 简化的结果显示
+            display_simple_enhanced_insights(enhanced_report)
 
             # 询问是否使用配置
             use_config = input("\n是否使用这些个性化配置进行训练? (y/n, 默认y): ").strip().lower()
             if use_config in ['y', 'yes', '']:
-                return standard_results
+                return training_data
             else:
                 print("⏭️ 使用标准配置")
                 return None
@@ -378,6 +308,36 @@ def run_enhanced_questionnaire():
     except Exception as e:
         print(f"❌ 增强问卷运行失败: {e}")
         return run_standard_questionnaire()
+
+def display_simple_enhanced_insights(enhanced_report: Dict):
+    """🆕 显示简化的增强问卷洞察"""
+    print("\n" + "=" * 50)
+    print("           🧠 深度学习洞察")
+    print("=" * 50)
+
+    understanding = enhanced_report.get('concept_understanding', {})
+    learning_style = enhanced_report.get('learning_style', {})
+
+    # 🆕 简化的信息显示
+    print(f"📊 总体理解水平: {understanding.get('overall_understanding', 0):.2f}/1.0")
+    print(f"🎯 学习风格: {learning_style.get('style', '未知')}")
+
+    # 🆕 显示参数摘要
+    params = enhanced_report.get('final_parameters') or learning_style.get('parameters', {})
+    if params:
+        print(f"📈 学习参数:")
+        for param, value in params.items():
+            if isinstance(value, (int, float)):
+                print(f"   - {param}: {value:.3f}")
+
+    # 🆕 显示概念数量
+    concepts = enhanced_report.get('analyzed_concepts', [])
+    print(f"📚 分析概念: {len(concepts)}个")
+
+    # 🆕 简化的推荐显示
+    recommendations = enhanced_report.get('recommendations', {})
+    if recommendations.get('learning_strategies'):
+        print(f"\n💡 推荐策略: {recommendations['learning_strategies'][0]}")
 
 def run_standard_questionnaire():
     """运行标准问卷"""
@@ -424,153 +384,6 @@ def run_questionnaire_system(use_enhanced: bool = True):
         print("📋 使用标准问卷模式")
         # 🆕 这里也不实际运行，避免重复
         return "standard_mode"
-
-
-def convert_enhanced_report(enhanced_report: Dict) -> Dict:
-    """将增强问卷报告转换为标准格式 - 使用安全转换器"""
-    print("🔄 转换增强问卷数据到训练格式...")
-
-    if not SAFE_TRANSFORMER_AVAILABLE:
-        print("⚠️ 安全转换器不可用，使用旧版转换")
-        return _legacy_convert_enhanced_report(enhanced_report)
-
-    try:
-        print("🛡️ 使用安全数据转换器...")
-        transformer = SafeDataTransformer()
-        result = transformer.transform_enhanced_to_training_safe(enhanced_report)
-
-        if result.get('fallback_mode'):
-            print("⚠️ 安全转换器使用回退模式，数据可能不完整")
-            # 在回退模式下，尝试使用旧版转换作为补充
-            legacy_result = _legacy_convert_enhanced_report(enhanced_report)
-            if legacy_result and legacy_result.get('success'):
-                print("💡 结合旧版转换结果优化回退数据")
-                result.update({
-                    'enhanced_data': legacy_result.get('enhanced_data', {}),
-                    'personalized_config': legacy_result.get('personalized_config', {})
-                })
-        else:
-            print("🎉 安全转换器转换成功")
-
-        return result
-
-    except Exception as e:
-        print(f"❌ 安全转换器失败: {e}")
-        print("🔄 回退到旧版转换")
-        return _legacy_convert_enhanced_report(enhanced_report)
-
-def diagnose_enhanced_questionnaire_output():
-    """诊断增强问卷输出"""
-    if not ENHANCED_QUESTIONNAIRE_AVAILABLE:
-        print("❌ 增强问卷系统不可用")
-        return
-
-    try:
-        print("🧪 运行增强问卷进行诊断...")
-        questionnaire = EnhancedQuestionnaire()
-        enhanced_report = questionnaire.run_enhanced_questionnaire()
-
-        if enhanced_report:
-            diagnoser = DataFlowDiagnoser()
-            report = diagnoser.generate_diagnosis_report(enhanced_report)
-            print(report)
-
-            # 保存诊断报告
-            with open("enhanced_questionnaire_diagnosis.txt", "w", encoding="utf-8") as f:
-                f.write(report)
-            print("📄 诊断报告已保存到: enhanced_questionnaire_diagnosis.txt")
-        else:
-            print("❌ 增强问卷运行失败")
-
-    except Exception as e:
-        print(f"❌ 诊断失败: {e}")
-        import traceback
-        traceback.print_exc()
-
-
-def _build_standard_result(enhanced_report: Dict, final_parameters: Dict, baseline_parameters: Dict) -> Dict:
-    """构建标准结果 - 修复版本"""
-    concept_scores = enhanced_report.get('concept_understanding', {}).get('concept_scores', {})
-    learning_style = enhanced_report.get('learning_style', {})
-    network_analysis = enhanced_report.get('network_analysis', {})
-    analyzed_concepts = enhanced_report.get('analyzed_concepts', [])
-
-    # 🎯 计算理解一致性
-    understanding_consistency = calculate_understanding_consistency(concept_scores)
-
-    return {
-        'success': True,
-        'components': {
-            'learning_style': {
-                'style_classification': learning_style.get('style', 'balanced'),
-                'parameters': final_parameters,  # 🎯 使用修复后的参数
-                'identified_strengths': enhanced_report.get('recommendations', {}).get('leverage_strengths', []),
-                'learning_recommendations': enhanced_report.get('recommendations', {}).get('learning_strategies', []),
-                'understanding_consistency': understanding_consistency,
-                'potential_ambiguities': detect_potential_ambiguities(concept_scores)
-            },
-            'concept_understanding': {
-                'overall_understanding': enhanced_report.get('concept_understanding', {}).get('overall_understanding',
-                                                                                              0.5),
-                'knowledge_structure': {
-                    'structure_type': 'enhanced_semantic_network',
-                    'network_density': network_analysis.get('network_density', 0.5),
-                    'network_size': network_analysis.get('network_size', 0)
-                }
-            }
-        },
-        'personalized_config': {
-            'recommended_strategies': enhanced_report.get('recommendations', {}).get('learning_strategies', []),
-            'difficulty_adjustment': 'adaptive',
-            'learning_pace': 'personalized',
-            'concept_priorities': [
-                {
-                    'concept': concept,
-                    'priority_score': 1 - score if isinstance(score, (int, float)) else 0.5,
-                    'current_understanding': score if isinstance(score, (int, float)) else 0.5,
-                    'suggested_focus': '需要加强' if (isinstance(score, (int, float)) and score < 0.3)
-                    else '巩固理解' if (isinstance(score, (int, float)) and score < 0.6)
-                    else '深化应用'
-                }
-                for concept, score in concept_scores.items()
-            ],
-            'ambiguity_resolution_strategies': generate_ambiguity_strategies(concept_scores),
-            'focus_areas': enhanced_report.get('recommendations', {}).get('focus_areas', [])
-        },
-        # 🎯 增强数据：使用修复后的参数
-        'enhanced_data': {
-            'final_parameters': final_parameters,
-            'baseline_parameters': baseline_parameters,
-            'network_analysis': network_analysis,
-            'analyzed_concepts': analyzed_concepts,
-            'learning_path': enhanced_report.get('learning_path', {}),
-            'user_network_features': enhanced_report.get('user_network_features', {}),
-            'analysis_statistics': enhanced_report.get('analysis_statistics', {})
-        },
-        'overall_confidence': min(0.95, enhanced_report.get('concept_understanding', {}).get('overall_understanding',
-                                                                                             0.5) + 0.2),
-        'analysis_method': 'enhanced_semantic_network',
-        'questionnaire_type': 'enhanced_semantic_network'
-    }
-
-def _extract_and_validate_parameters(enhanced_report: Dict) -> Dict:
-    """安全地提取最终参数 - 修复版本"""
-    # 🎯 优先级1：直接从 final_parameters 获取
-    if 'final_parameters' in enhanced_report:
-        params = enhanced_report['final_parameters']
-        if _is_valid_parameter_dict(params):
-            return params.copy()
-
-    # 🎯 优先级2：从 learning_style.parameters 获取
-    learning_style = enhanced_report.get('learning_style', {})
-    if 'parameters' in learning_style:
-        params = learning_style['parameters']
-        if _is_valid_parameter_dict(params):
-            return params.copy()
-
-    # 🎯 优先级3：使用默认参数
-    return _get_default_parameters()
-
 
 def _is_valid_parameter_dict(params) -> bool:
     """检查参数字典是否有效"""
@@ -633,311 +446,6 @@ def detect_potential_ambiguities(concept_scores: Dict[str, float]) -> List[str]:
             ambiguities.append(f"{concept}（可能存在概念混淆）")
 
     return ambiguities[:3]
-
-
-def generate_ambiguity_strategies(concept_scores: Dict[str, float]) -> List[str]:
-    """生成歧义处理策略"""
-    strategies = []
-    low_understanding_concepts = [concept for concept, score in concept_scores.items() if score < 0.5]
-
-    if low_understanding_concepts:
-        strategies.append(f"重点澄清概念: {', '.join(low_understanding_concepts[:2])}")
-        strategies.append("建议通过具体示例加强理解")
-
-    if any(score < 0.3 for score in concept_scores.values()):
-        strategies.append("采用渐进式学习方法，从基础概念开始")
-
-    return strategies if strategies else ["当前理解较为一致，按计划推进学习"]
-
-
-def display_enhanced_insights(enhanced_report: Dict):
-    """显示增强问卷的深度洞察"""
-    print("\n" + "=" * 50)
-    print("           🧠 深度学习洞察")
-    print("=" * 50)
-
-    understanding = enhanced_report.get('concept_understanding', {})
-    recommendations = enhanced_report.get('recommendations', {})
-    learning_style = enhanced_report.get('learning_style', {})
-
-    # 🆕 计算理解一致性
-    concept_scores = understanding.get('concept_scores', {})
-    consistency = calculate_understanding_consistency(concept_scores)
-
-    print(f"📊 总体理解水平: {understanding.get('overall_understanding', 0):.2f}/1.0")
-    print(f"🎯 学习风格: {learning_style.get('style', '未知')}")
-    print(f"🔍 理解一致性: {consistency:.2f}/1.0")
-
-    if consistency < 0.6:
-        print("💡 检测到理解不一致，建议加强概念聚焦")
-
-    if understanding.get('strong_areas'):
-        print(f"✨ 优势领域: {', '.join(understanding['strong_areas'][:3])}")
-    if understanding.get('weak_areas'):
-        print(f"🔧 需要加强: {', '.join(understanding['weak_areas'][:3])}")
-
-    # 🆕 显示潜在歧义
-    ambiguities = detect_potential_ambiguities(concept_scores)
-    if ambiguities:
-        print(f"⚠️  潜在歧义概念: {', '.join(ambiguities)}")
-
-    print(f"\n💡 智能推荐:")
-    for strategy in recommendations.get('learning_strategies', [])[:3]:
-        print(f"   • {strategy}")
-
-
-# 🆕 替换原有的 get_personalized_learning_config 函数
-def get_personalized_learning_config(questionnaire_results: Dict):
-    """基于问卷结果生成个性化学习配置 - 使用适配器"""
-    if not questionnaire_results:
-        print("⚠️ 问卷结果为空，使用回退配置")
-        return _get_fallback_learning_config()
-
-    if not DATA_TRANSFORMERS_AVAILABLE:
-        print("⚠️ 数据转换器不可用，使用旧版配置")
-        return _legacy_get_personalized_learning_config(questionnaire_results)
-
-    try:
-        adapter = TrainingAdapter()
-        result = adapter.adapt_questionnaire_for_training(questionnaire_results)
-
-        if result.get('personalized', False):
-            print("🎉 训练适配器适配成功")
-        else:
-            print("⚠️ 训练适配器适配失败，使用旧版配置")
-            return _legacy_get_personalized_learning_config(questionnaire_results)
-
-        return result
-    except Exception as e:
-        print(f"❌ 训练适配器失败: {e}")
-        return _legacy_get_personalized_learning_config(questionnaire_results)
-
-def _extract_learning_profile_safely(questionnaire_results: Dict) -> Dict:
-    """安全地提取学习参数"""
-    # 🎯 尝试从多个位置获取参数
-    potential_sources = [
-        questionnaire_results.get('components', {}).get('learning_style', {}).get('parameters'),
-        questionnaire_results.get('enhanced_data', {}).get('final_parameters'),
-        questionnaire_results.get('enhanced_data', {}).get('baseline_parameters')
-    ]
-
-    for params in potential_sources:
-        if _is_valid_parameter_dict(params):
-            return _ensure_numeric_parameters(params)
-
-    # 🎯 如果都失败，使用默认参数
-    return _get_default_parameters()
-
-
-# 🆕 保留旧版函数作为回退
-def _legacy_convert_enhanced_report(enhanced_report: Dict) -> Dict:
-    """旧版转换函数 - 作为回退"""
-    print("🔄 使用旧版转换函数...")
-    try:
-        # 这里是原有的 convert_enhanced_report 函数内容
-        concept_scores = enhanced_report.get('concept_understanding', {}).get('concept_scores', {})
-        learning_style = enhanced_report.get('learning_style', {})
-
-        # 🆕 修复：获取最终参数（优先使用 final_parameters）
-        final_parameters = enhanced_report.get('final_parameters', {})
-        if not final_parameters and 'parameters' in learning_style:
-            final_parameters = learning_style['parameters']
-
-        # 🆕 修复：确保参数完整
-        if not final_parameters:
-            final_parameters = {
-                'focus_strength': 0.5,
-                'exploration_tendency': 0.5,
-                'memory_persistence': 0.55,
-                'abstraction_ability': 0.55,
-                'cross_domain_facility': 0.5
-            }
-
-        # 🆕 修复：获取网络分析数据
-        network_analysis = enhanced_report.get('network_analysis', {})
-        analyzed_concepts = enhanced_report.get('analyzed_concepts', [])
-
-        # 🆕 计算理解一致性
-        understanding_consistency = calculate_understanding_consistency(concept_scores)
-
-        return {
-            'success': True,
-            'components': {
-                'learning_style': {
-                    'style_classification': learning_style.get('style', 'balanced'),
-                    'parameters': final_parameters,  # 🆕 使用最终参数
-                    'identified_strengths': enhanced_report.get('recommendations', {}).get('leverage_strengths', []),
-                    'learning_recommendations': enhanced_report.get('recommendations', {}).get('learning_strategies',
-                                                                                               []),
-                    'understanding_consistency': understanding_consistency,
-                    'potential_ambiguities': detect_potential_ambiguities(concept_scores)
-                },
-                'concept_understanding': {
-                    'overall_understanding': enhanced_report.get('concept_understanding', {}).get(
-                        'overall_understanding', 0.5),
-                    'knowledge_structure': {
-                        'structure_type': 'enhanced_semantic_network',
-                        'network_density': network_analysis.get('network_density', 0.5),
-                        'network_size': network_analysis.get('network_size', 0)
-                    }
-                }
-            },
-            'personalized_config': {
-                'recommended_strategies': enhanced_report.get('recommendations', {}).get('learning_strategies', []),
-                'difficulty_adjustment': 'adaptive',
-                'learning_pace': 'personalized',
-                'concept_priorities': [
-                    {
-                        'concept': concept,
-                        'priority_score': 1 - score,
-                        'current_understanding': score,
-                        'suggested_focus': '需要加强' if score < 0.3 else '巩固理解' if score < 0.6 else '深化应用'
-                    }
-                    for concept, score in concept_scores.items()
-                ],
-                'ambiguity_resolution_strategies': generate_ambiguity_strategies(concept_scores),
-                'focus_areas': enhanced_report.get('recommendations', {}).get('focus_areas', [])
-            },
-            # 🆕 新增：传递增强数据
-            'enhanced_data': {
-                'final_parameters': final_parameters,
-                'baseline_parameters': enhanced_report.get('baseline_parameters', {}),
-                'network_analysis': network_analysis,
-                'analyzed_concepts': analyzed_concepts,
-                'learning_path': enhanced_report.get('learning_path', {}),
-                'user_network_features': enhanced_report.get('user_network_features', {}),
-                'analysis_statistics': enhanced_report.get('analysis_statistics', {})
-            },
-            'overall_confidence': min(0.95,
-                                      enhanced_report.get('concept_understanding', {}).get('overall_understanding',
-                                                                                           0.5) + 0.2),
-            'analysis_method': 'enhanced_semantic_network',
-            'questionnaire_type': 'enhanced_semantic_network'
-        }
-    except Exception as e:
-        print(f"❌ 旧版转换函数失败: {e}")
-        return {
-            'success': False,
-            'error': 'legacy_conversion_failed',
-            'components': {
-                'learning_style': {
-                    'style_classification': 'balanced',
-                    'parameters': {
-                        'focus_strength': 0.5,
-                        'exploration_tendency': 0.5,
-                        'memory_persistence': 0.55,
-                        'abstraction_ability': 0.55,
-                        'cross_domain_facility': 0.5
-                    },
-                    'identified_strengths': [],
-                    'learning_recommendations': ['转换失败，使用默认配置'],
-                    'understanding_consistency': 0.5,
-                    'potential_ambiguities': []
-                }
-            }
-        }
-
-def _get_fallback_learning_config():
-    """获取回退学习配置"""
-    print("🔄 使用回退学习配置")
-    return {
-        'learning_profile': {
-            'focus_strength': 0.5,
-            'exploration_tendency': 0.5,
-            'memory_persistence': 0.55,
-            'abstraction_ability': 0.55,
-            'cross_domain_facility': 0.5
-        },
-        'concepts': ['机器学习', '算法', '神经网络', '数据结构'],
-        'personalized': False,
-        'fallback_reason': 'configuration_failed'
-    }
-
-def _legacy_get_personalized_learning_config(questionnaire_results: Dict):
-    """旧版学习配置函数 - 作为回退"""
-    print("🔄 使用旧版学习配置函数...")
-    try:
-        # 这里是原有的 get_personalized_learning_config 函数内容
-        if 'components' in questionnaire_results and 'learning_style' in questionnaire_results['components']:
-            enhanced_style = questionnaire_results['components']['learning_style']
-            enhanced_data = questionnaire_results.get('enhanced_data', {})
-
-            # 🆕 转换参数格式
-            converted_profile = convert_enhanced_learning_style(enhanced_style)
-
-            # 🆕 基于网络特征进一步优化参数
-            network_analysis = enhanced_data.get('network_analysis', {})
-            if network_analysis.get('network_density', 0) > 0.6:
-                # 高密度网络：增强聚焦能力
-                converted_profile['focus_strength'] = min(0.9, converted_profile.get('focus_strength', 0.5) + 0.1)
-            elif network_analysis.get('network_density', 0) < 0.4:
-                # 低密度网络：增强探索倾向
-                converted_profile['exploration_tendency'] = min(0.9, converted_profile.get('exploration_tendency',
-                                                                                           0.5) + 0.1)
-
-            # 🆕 获取个性化概念集
-            concepts = EnhancedTrainingUtils.get_personalized_concept_set(questionnaire_results, 'enhanced')
-
-            # 🆕 基于学习路径优化概念选择
-            learning_path = enhanced_data.get('learning_path', {})
-            if learning_path and learning_path.get('recommended_concepts'):
-                # 合并推荐概念
-                recommended_concepts = learning_path['recommended_concepts']
-                concepts = list(set(concepts + recommended_concepts))[:15]
-
-            return {
-                'learning_profile': converted_profile,
-                'concepts': concepts,
-                'personalized': True,
-                'questionnaire_results': questionnaire_results,
-                'understanding_consistency': enhanced_style.get('understanding_consistency', 0.7),
-                'network_features': network_analysis,
-                'learning_path': learning_path
-            }
-        else:
-            # 🆕 如果格式不正确，使用标准方法
-            learning_profile = EnhancedTrainingUtils.generate_personalized_learning_profile(questionnaire_results)
-            concepts = EnhancedTrainingUtils.get_personalized_concept_set(questionnaire_results, 'enhanced')
-
-            return {
-                'learning_profile': learning_profile,
-                'concepts': concepts,
-                'personalized': True,
-                'questionnaire_results': questionnaire_results
-            }
-    except Exception as e:
-        print(f"❌ 旧版学习配置函数失败: {e}")
-        return _get_fallback_learning_config()
-
-def _extract_concepts_safely(questionnaire_results: Dict) -> List[str]:
-    """安全地提取概念列表"""
-    try:
-        # 🎯 从增强数据获取概念
-        enhanced_data = questionnaire_results.get('enhanced_data', {})
-        analyzed_concepts = enhanced_data.get('analyzed_concepts', [])
-
-        if analyzed_concepts:
-            return analyzed_concepts
-
-        # 🎯 从学习路径获取概念
-        learning_path = enhanced_data.get('learning_path', {})
-        recommended_concepts = learning_path.get('recommended_concepts', [])
-
-        if recommended_concepts:
-            return recommended_concepts
-
-    except Exception as e:
-        print(f"⚠️ 提取概念列表失败: {e}")
-
-    # 🎯 回退到默认概念集
-    return TrainingUtils.get_concept_set('enhanced')
-
-def _extract_baseline_parameters(enhanced_report: Dict) -> Dict:
-    """安全地提取基准参数"""
-    baseline_params = enhanced_report.get('baseline_parameters', {})
-    if _is_valid_parameter_dict(baseline_params):
-        return baseline_params.copy()
-    return _get_default_parameters()
 
 def _get_default_parameters() -> Dict:
     """获取默认参数"""
@@ -1045,7 +553,7 @@ def run_multi_person_test():
 
 
 def run_interactive_mode():
-    """交互式模式 - 彻底修复重复调用"""
+    """交互式模式 - 修复训练调用"""
     print("🧠 认知教育系统 - 交互式模式")
     print("=" * 50)
 
@@ -1059,16 +567,37 @@ def run_interactive_mode():
 
     mode_choice = input("请输入选择 (1-4, 默认1): ").strip()
 
-    # 🆕 确保每个分支都有明确的训练启动
+    # 🆕 全局存储问卷结果，确保训练模式可以访问
+    global CURRENT_QUESTIONNAIRE_RESULTS
+
     if mode_choice == '2':
         return run_multi_person_test()
     elif mode_choice == '3' and QUESTIONNAIRE_AVAILABLE:
-        return run_questionnaire_priority_mode()
+        CURRENT_QUESTIONNAIRE_RESULTS = run_standard_questionnaire()
+        if CURRENT_QUESTIONNAIRE_RESULTS:
+            print("🔄 启动个性化训练...")
+            return _run_personalized_training(CURRENT_QUESTIONNAIRE_RESULTS)
+        else:
+            print("❌ 问卷模式失败，退回标准交互模式")
+            return run_basic_interactive_mode()
     elif mode_choice == '4' and ENHANCED_QUESTIONNAIRE_AVAILABLE:
-        # 🆕 直接运行增强问卷并启动训练
-        return run_enhanced_questionnaire_priority_mode()
+        # 🆕 修复：运行增强问卷并立即启动训练
+        CURRENT_QUESTIONNAIRE_RESULTS = run_enhanced_questionnaire_priority_mode()
+        if CURRENT_QUESTIONNAIRE_RESULTS:
+            print("🔄 启动个性化训练...")
+            return _run_personalized_training(CURRENT_QUESTIONNAIRE_RESULTS)
+        else:
+            print("❌ 增强问卷失败，退回标准交互模式")
+            return run_basic_interactive_mode()
     else:
-        # 🆕 默认运行基础训练
+        # 🆕 默认运行基础训练，但检查是否有缓存的问卷数据
+        if CURRENT_QUESTIONNAIRE_RESULTS:
+            use_cached = input("发现之前的问卷结果，是否使用? (y/n, 默认y): ").strip().lower()
+            if use_cached in ['y', 'yes', '']:
+                print("🔄 使用缓存问卷数据启动训练...")
+                return _run_personalized_training(CURRENT_QUESTIONNAIRE_RESULTS)
+
+        print("🔄 启动基础训练模式...")
         return run_basic_interactive_mode()
 
 def quick_test(semantic_mode='chinese'):
@@ -1081,6 +610,79 @@ def quick_test(semantic_mode='chinese'):
     orchestrator = TrainingOrchestrator(config_manager)
     concepts = TrainingUtils.get_concept_set('small')
     return orchestrator.run_training('basic', concepts, save_results=False)
+
+
+def extract_training_parameters(enhanced_report):
+    """直接从增强问卷结果中提取训练所需参数"""
+    print("🔍 提取训练参数...")
+
+    # 1. 提取学习参数
+    params = _extract_learning_params(enhanced_report)
+
+    # 2. 提取概念列表
+    concepts = _extract_concepts(enhanced_report)
+
+    # 3. 提取网络特征（可选）
+    network_features = enhanced_report.get('network_analysis', {})
+
+    print(f"✅ 参数提取完成: {len(concepts)}个概念, {len(params)}个参数")
+
+    return {
+        'learning_parameters': params,
+        'concepts': concepts,
+        'network_features': network_features,
+        'raw_questionnaire_data': enhanced_report
+    }
+
+
+def _extract_learning_params(enhanced_report):
+    """提取5个核心学习参数"""
+    # 优先级：final_parameters > learning_style.parameters > baseline_parameters > 默认参数
+    params = (
+            enhanced_report.get('final_parameters') or
+            enhanced_report.get('learning_style', {}).get('parameters') or
+            enhanced_report.get('baseline_parameters') or
+            _get_default_parameters()
+    )
+
+    return _ensure_numeric_params(params)
+
+
+def _extract_concepts(enhanced_report):
+    """提取概念列表"""
+    concepts = (
+            enhanced_report.get('analyzed_concepts') or
+            list(enhanced_report.get('concept_descriptions', {}).keys()) or
+            enhanced_report.get('learning_path', {}).get('recommended_concepts', []) or
+            ['机器学习', '算法', '神经网络', '数据结构']  # 默认概念
+    )
+
+    # 确保返回列表且去重
+    if isinstance(concepts, list):
+        return list(set(concepts))[:12]  # 限制数量
+    else:
+        return ['机器学习', '算法', '神经网络', '数据结构']
+
+
+def _ensure_numeric_params(params):
+    """确保参数是数值类型"""
+    required_params = {
+        'focus_strength': 0.5,
+        'exploration_tendency': 0.5,
+        'memory_persistence': 0.55,
+        'abstraction_ability': 0.55,
+        'cross_domain_facility': 0.5
+    }
+
+    result = {}
+    for param, default_value in required_params.items():
+        value = params.get(param, default_value)
+        if not isinstance(value, (int, float)):
+            print(f"⚠️ 参数 {param} 类型错误: {type(value)}，使用默认值 {default_value}")
+            value = default_value
+        result[param] = max(0.1, min(0.9, float(value)))
+
+    return result
 
 
 def full_ai_training(semantic_mode='chinese'):
@@ -1112,12 +714,11 @@ def run_questionnaire_priority_mode():
     return _run_personalized_training(questionnaire_results)
 
 def run_enhanced_questionnaire_priority_mode():
-    """🆕 增强问卷优先模式 - 终极修复版本"""
+    """🆕 增强问卷优先模式 - 确保返回训练数据"""
     print("\n🎯 智能增强问卷优先模式")
     print("=" * 50)
     print("💡 此模式能检测概念理解歧义，提供更精准的个性化学习路径")
 
-    # 🆕 直接运行增强问卷，避免循环调用
     if not ENHANCED_QUESTIONNAIRE_AVAILABLE:
         print("❌ 增强问卷系统不可用")
         return None
@@ -1126,7 +727,7 @@ def run_enhanced_questionnaire_priority_mode():
         print("🧠 初始化增强语义网络...")
         questionnaire = EnhancedQuestionnaire()
 
-        # 🎯 简化的组件状态检查
+        # 简化的组件状态检查
         if not hasattr(questionnaire, 'concept_mapper'):
             print("❌ 语义分析组件初始化失败")
             return None
@@ -1137,40 +738,57 @@ def run_enhanced_questionnaire_priority_mode():
         if enhanced_report:
             print("✅ 增强问卷分析完成!")
 
-            # 🆕 直接显示洞察，不进行复杂的转换
-            if hasattr(questionnaire, 'display_enhanced_insights'):
-                questionnaire.display_enhanced_insights(enhanced_report)
-            else:
-                # 🆕 简化的结果显示
-                print("\n📊 增强问卷分析摘要:")
-                if 'learning_style' in enhanced_report:
-                    style = enhanced_report['learning_style'].get('style', '未知')
-                    print(f"   学习风格: {style}")
-                if 'concept_understanding' in enhanced_report:
-                    understanding = enhanced_report['concept_understanding'].get('overall_understanding', 0)
-                    print(f"   总体理解: {understanding:.2f}/1.0")
+            # 显示简化的分析结果
+            print("\n📊 增强问卷分析摘要:")
+            if 'learning_style' in enhanced_report:
+                style = enhanced_report['learning_style'].get('style', '未知')
+                print(f"   学习风格: {style}")
+            if 'concept_understanding' in enhanced_report:
+                understanding = enhanced_report['concept_understanding'].get('overall_understanding', 0)
+                print(f"   总体理解: {understanding:.2f}/1.0")
 
             # 询问是否使用配置
             use_config = input("\n是否使用这些个性化配置进行训练? (y/n, 默认y): ").strip().lower()
             if use_config in ['y', 'yes', '']:
-                # 🆕 使用修复后的转换方法
-                from questionnaire_ai_torch import InteractiveQuestionnaire
-                converter = InteractiveQuestionnaire()
-                standard_results = converter._convert_enhanced_to_standard(enhanced_report)
-                return standard_results
+                # 🆕 使用简单参数提取器
+                training_data = extract_training_parameters(enhanced_report)
+                print("✅ 参数提取完成，准备训练")
+                return training_data
             else:
-                print("⏭️ 使用标准配置")
+                print("⏭️ 用户选择不使用问卷配置")
                 return None
 
         return None
     except Exception as e:
         print(f"❌ 增强问卷运行失败: {e}")
+        import traceback
+        traceback.print_exc()
         return None
 
 
-def _run_personalized_training(questionnaire_results: Dict):
-    """运行个性化训练（共用逻辑）"""
-    personalized_config = get_personalized_learning_config(questionnaire_results)
+def _run_personalized_training(questionnaire_data):
+    """运行个性化训练 - 添加调试信息"""
+    print("🔍 调试: 进入 _run_personalized_training")
+    print(f"🔍 调试: 问卷数据类型: {type(questionnaire_data)}")
+
+    if questionnaire_data is not None:
+        print(f"🔍 调试: 问卷数据包含的键: {list(questionnaire_data.keys())}")
+
+    # 🆕 直接使用提取的数据，不再调用复杂的转换函数
+    if questionnaire_data and 'learning_parameters' in questionnaire_data and 'concepts' in questionnaire_data:
+        # 新格式：简单提取器的输出
+        learning_profile = questionnaire_data['learning_parameters']
+        concepts = questionnaire_data['concepts']
+        network_features = questionnaire_data.get('network_features', {})
+        print("✅ 使用简单提取器数据")
+        print(f"🔍 调试: 概念数量: {len(concepts)}, 参数: {list(learning_profile.keys())}")
+    else:
+        # 🆕 传统格式：使用简化转换
+        learning_profile = _extract_learning_params_simple(questionnaire_data)
+        concepts = _extract_concepts_simple(questionnaire_data)
+        network_features = {}
+        print("✅ 使用传统问卷数据")
+        print(f"🔍 调试: 概念数量: {len(concepts)}")
 
     # 获取必要的训练参数
     interaction = InteractionHandler()
@@ -1179,8 +797,10 @@ def _run_personalized_training(questionnaire_results: Dict):
     iterations = interaction.get_iterations_input()
     save_config = interaction.get_save_config_input()
 
+    print(f"🔍 调试: 训练模式: {training_mode}, 语义模式: {semantic_mode}")
+
     # 根据个性化概念集的大小选择合适的类型
-    concept_count = len(personalized_config['concepts'])
+    concept_count = len(concepts)
     if concept_count <= 8:
         concept_type = 'small'
     elif concept_count <= 18:
@@ -1197,43 +817,90 @@ def _run_personalized_training(questionnaire_results: Dict):
     # 创建协调器
     orchestrator = TrainingOrchestrator(config_manager)
 
-    # 🆕 显示增强的个性化配置摘要
+    # 🆕 显示简化的个性化配置摘要
     print(f"\n📋 个性化训练配置:")
     print(f"  语义模式: {semantic_mode}")
     print(f"  训练模式: {training_mode}")
-    print(f"  概念集: {len(personalized_config['concepts'])}个个性化概念")
-    print(f"  学习风格: {questionnaire_results['components']['learning_style']['style_classification']}")
+    print(f"  概念集: {len(concepts)}个个性化概念")
 
-    # 🆕 显示理解一致性信息
-    consistency = personalized_config.get('understanding_consistency', 0.7)
-    print(f"  理解一致性: {consistency:.2f}/1.0")
-    if consistency < 0.6:
-        print("  💡 检测到理解不一致，训练将加强概念聚焦")
+    # 显示学习参数
+    if learning_profile:
+        print(f"  学习参数:")
+        for param, value in learning_profile.items():
+            print(f"    - {param}: {value:.3f}")
 
     print(f"  迭代次数: {iterations}")
     print("=" * 50)
 
+    # 🆕 构建自定义配置
+    custom_config = save_config['custom_config'] or {}
+    if network_features:
+        custom_config['network_features'] = network_features
+    if 'raw_questionnaire_data' in questionnaire_data:
+        custom_config['questionnaire_data'] = questionnaire_data['raw_questionnaire_data']
+
+    # 确认开始训练
+    confirm = input("\n确认开始训练? (按Enter开始，输入q退出): ").strip()
+    if confirm.lower() in ['q', 'quit', 'exit']:
+        print("训练已取消")
+        return None
+
+    print("🚀 正在启动训练系统...")
+
     # 运行训练
     if training_mode == 'all':
+        print("🔍 调试: 调用 run_comparison")
         results = orchestrator.run_comparison(
-            personalized_config['concepts'],
-            personalized_config['learning_profile'],
+            concepts,
+            learning_profile,
             save_config['save_results'],
-            save_config['custom_config'],
-            questionnaire_results
+            custom_config,
+            questionnaire_data  # 🆕 传递完整问卷数据
         )
     else:
+        print("🔍 调试: 调用 run_training")
         results = orchestrator.run_training(
             training_mode,
-            personalized_config['concepts'],
-            personalized_config['learning_profile'],
+            concepts,
+            learning_profile,
             save_config['save_results'],
-            save_config['custom_config'],
-            questionnaire_results
+            custom_config,
+            questionnaire_data  # 🆕 传递完整问卷数据
         )
 
+    print("🔍 调试: 训练完成")
     return results
 
+def _extract_learning_params_simple(questionnaire_data):
+    """从传统问卷数据中简单提取参数"""
+    try:
+        # 尝试从多个位置提取参数
+        sources = [
+            questionnaire_data.get('components', {}).get('learning_style', {}).get('parameters'),
+            questionnaire_data.get('enhanced_data', {}).get('final_parameters'),
+            questionnaire_data.get('enhanced_data', {}).get('baseline_parameters')
+        ]
+
+        for params in sources:
+            if params and isinstance(params, dict):
+                return _ensure_numeric_params(params)
+    except Exception as e:
+        print(f"⚠️ 传统数据参数提取失败: {e}")
+
+    return _get_default_parameters()
+
+def _extract_concepts_simple(questionnaire_data):
+    """从传统问卷数据中简单提取概念"""
+    try:
+        concepts = (
+                questionnaire_data.get('enhanced_data', {}).get('analyzed_concepts') or
+                questionnaire_data.get('learning_path', {}).get('recommended_concepts') or
+                ['机器学习', '算法', '神经网络', '数据结构']
+        )
+        return concepts if isinstance(concepts, list) else ['机器学习', '算法', '神经网络', '数据结构']
+    except Exception as e:
+        print(f"⚠️ 传统数据概念提取失败: {e}")
+        return ['机器学习', '算法', '神经网络', '数据结构']
 
 def run_basic_interactive_mode():
     """基础交互模式 - 避免循环调用"""
@@ -1292,9 +959,8 @@ def run_basic_interactive_mode():
     print("\n🎉 所有训练完成！")
     return results
 
-
 def run_command_line():
-    """命令行模式 - 集成增强问卷选项"""
+    """命令行模式 - 简化版本"""
     parser = argparse.ArgumentParser(description='认知教育系统')
     parser.add_argument('--mode', type=str, choices=['basic', 'ai', 'branch', 'hybrid', 'all'],
                         default='basic', help='训练模式')
@@ -1304,23 +970,21 @@ def run_command_line():
                         choices=['small', 'basic', 'enhanced', 'full'], help='概念集类型')
     parser.add_argument('--semantic', type=str, default='chinese',
                         choices=['english', 'chinese', 'hybrid', 'adaptive'], help='语义模式')
-    # 🆕 增强问卷选项
-    parser.add_argument('--questionnaire', action='store_true', help='使用标准问卷系统')
+    # 🆕 简化问卷选项
+    parser.add_argument('--questionnaire', action='store_true', help='使用问卷系统')
     parser.add_argument('--enhanced-questionnaire', action='store_true', help='使用增强问卷系统')
-    parser.add_argument('--quick-questionnaire', action='store_true', help='使用快速问卷')
 
     args = parser.parse_args()
 
-    # 🆕 处理增强问卷选项
+    # 🆕 简化的问卷数据处理
     questionnaire_results = None
     if args.enhanced_questionnaire:
         if ENHANCED_QUESTIONNAIRE_AVAILABLE:
-            questionnaire_results = run_questionnaire_system(use_enhanced=True)
+            questionnaire_results = run_enhanced_questionnaire()
         else:
-            print("⚠️ 增强问卷系统不可用，使用标准问卷")
-            questionnaire_results = run_questionnaire_system(use_enhanced=False)
-    elif args.questionnaire or args.quick_questionnaire:
-        questionnaire_results = run_questionnaire_system(use_enhanced=False)
+            print("⚠️ 增强问卷系统不可用")
+    elif args.questionnaire:
+        questionnaire_results = run_standard_questionnaire()
 
     # 配置管理器设置
     config_manager.set_training_mode(args.mode)
@@ -1331,24 +995,28 @@ def run_command_line():
     # 创建协调器
     orchestrator = TrainingOrchestrator(config_manager)
 
-    # 使用个性化配置
+    # 🆕 简化的个性化配置处理
     if questionnaire_results:
-        personalized_config = get_personalized_learning_config(questionnaire_results)
-        concepts = personalized_config['concepts']
-        learning_profile = personalized_config['learning_profile']
+        # 直接使用问卷结果中的参数和概念
+        concepts = questionnaire_results.get('concepts', TrainingUtils.get_concept_set(args.concepts))
+        learning_profile = questionnaire_results.get('learning_parameters', TrainingUtils.generate_random_learning_profile())
+        print(f"✅ 使用问卷个性化配置: {len(concepts)}个概念")
     else:
         concepts = TrainingUtils.get_concept_set(args.concepts)
         learning_profile = TrainingUtils.generate_random_learning_profile()
+        print("ℹ️ 使用标准配置")
 
     # 运行训练
     if args.mode == 'all':
-        results = orchestrator.run_comparison(concepts, learning_profile, bool(args.save), None, questionnaire_results)
+        results = orchestrator.run_comparison(
+            concepts, learning_profile, bool(args.save), None, questionnaire_results
+        )
     else:
-        results = orchestrator.run_training(args.mode, concepts, learning_profile, bool(args.save), None,
-                                            questionnaire_results)
+        results = orchestrator.run_training(
+            args.mode, concepts, learning_profile, bool(args.save), None, questionnaire_results
+        )
 
     return results
-
 
 def personalized_ai_training(semantic_mode='chinese'):
     """🆕 个性化AI训练"""
@@ -1372,23 +1040,23 @@ def personalized_ai_training(semantic_mode='chinese'):
 
     return orchestrator.run_training('ai', concepts, learning_profile, True, None, questionnaire_results)
 
-
 def main():
-    """统一的主函数 - 彻底解决循环调用"""
+    """统一的主函数 - 确保训练被调用"""
     if len(sys.argv) > 1:
-        if sys.argv[1] == '--diagnose':
-            diagnose_enhanced_questionnaire_output()
-            return
-        else:
-            run_command_line()
+        run_command_line()
     else:
         try:
-            # 🆕 简化流程，只运行一次
+            # 🆕 简化流程，确保训练被调用
             results = run_interactive_mode()
             if results:
                 print("\n🎉 训练完成！")
+                # 🆕 显示训练结果摘要
+                if hasattr(results, 'questionnaire_used') and results.questionnaire_used:
+                    print("💡 本次训练使用了个性化问卷分析")
+                if hasattr(results, 'learning_style'):
+                    print(f"🎯 应用的学习风格: {results.learning_style.get('style_classification', '未知')}")
             else:
-                print("\n👋 程序结束")
+                print("\n👋 程序结束，未进行训练")
 
             # 🆕 明确退出，避免任何可能的循环
             return
@@ -1400,7 +1068,6 @@ def main():
             import traceback
             traceback.print_exc()
             return
-
 
 if __name__ == "__main__":
     main()
