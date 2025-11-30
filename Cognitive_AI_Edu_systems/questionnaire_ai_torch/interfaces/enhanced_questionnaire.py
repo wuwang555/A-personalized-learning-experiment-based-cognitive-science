@@ -79,6 +79,61 @@ class EnhancedQuestionnaire:
             'cognitive_patterns_frequency': defaultdict(int)
         }
 
+        # 🆕 概念收集器
+        self.concept_collector = {
+            'learning_goal': set(),
+            'concept_descriptions': set(),
+            'follow_up': set(),
+            'all_concepts': set()
+        }
+
+    def collect_concepts_from_analysis(self, analysis_result, stage):
+        """从分析结果中收集概念"""
+        if not analysis_result:
+            return
+
+        concepts_to_collect = []
+
+        # 从语义丰富度中提取概念
+        semantic_richness = analysis_result.get('semantic_richness', {})
+        if semantic_richness.get('top_concepts'):
+            concepts_to_collect.extend([concept for concept, score in semantic_richness['top_concepts']])
+
+        # 从提到的概念中提取
+        mentioned_concepts = analysis_result.get('mentioned_concepts', [])
+        concepts_to_collect.extend(mentioned_concepts)
+
+        # 收集概念
+        for concept in concepts_to_collect:
+            if concept and isinstance(concept, str):
+                self.concept_collector[stage].add(concept)
+                self.concept_collector['all_concepts'].add(concept)
+
+        if concepts_to_collect:
+            print(f"   📥 分析阶段概念收集: {len(concepts_to_collect)} 个概念")
+
+    def get_all_collected_concepts(self):
+        """获取所有收集的概念"""
+        all_concepts = list(self.concept_collector['all_concepts'])
+
+        # 显示收集统计
+        print(f"📊 问卷内部概念收集统计:")
+        print(f"   学习目标: {len(self.concept_collector['learning_goal'])} 个概念")
+        print(f"   概念描述: {len(self.concept_collector['concept_descriptions'])} 个概念")
+        print(f"   追问: {len(self.concept_collector['follow_up'])} 个概念")
+        print(f"   总计: {len(all_concepts)} 个概念")
+
+        return all_concepts
+
+    def reset_concept_collector(self):
+        """重置概念收集器"""
+        self.concept_collector = {
+            'learning_goal': set(),
+            'concept_descriptions': set(),
+            'follow_up': set(),
+            'all_concepts': set()
+        }
+
     def _initialize_fallback_components(self):
         """🎯 初始化回退组件"""
         self.concept_mapper = None
@@ -206,7 +261,7 @@ class EnhancedQuestionnaire:
             print(f"   {param}: {value:.3f}")
 
     def _collect_learning_goals_enhanced(self):
-        """🆕 收集学习目标 - 使用宽松的语义分析"""
+        """🆕 收集学习目标 - 添加概念收集"""
         print("\n🎯 第二步：学习目标评估")
         print("-" * 30)
 
@@ -214,20 +269,27 @@ class EnhancedQuestionnaire:
         self.user_responses['user_info']['background'] = input("您的专业背景是？ ")
         self.user_responses['user_info']['experience_level'] = self._ask_experience_level()
 
-        # 🆕 使用宽松模式分析学习目标
+        # 使用宽松模式分析学习目标
         learning_goal = input("您的学习目标是什么？请详细描述： ")
         self.user_responses['user_info']['learning_goal'] = learning_goal
 
         # 🆕 使用宽松模式分析学习目标
         print("\n🔍 深度分析您的学习目标...")
         if self.concept_mapper:
-            # 🆕 使用学习目标模式，降低阈值
+            # 使用学习目标模式，降低阈值
             extracted_concepts = self.concept_mapper.extract_concepts_from_text(
                 learning_goal,
-                top_k=12,
-                threshold=0.15,  # 降低阈值
-                mode="learning_goal"  # 🆕 指定模式
+                top_k=20,  # 🆕 增加提取数量
+                threshold=0.12,  # 🆕 降低阈值以获取更多概念
+                mode="learning_goal"
             )
+
+            # 🆕 收集学习目标阶段的概念
+            for concept, score in extracted_concepts:
+                self.concept_collector['learning_goal'].add(concept)
+                self.concept_collector['all_concepts'].add(concept)
+
+            print(f"📥 学习目标概念收集: {len(extracted_concepts)} 个概念")
 
             # 保存分析结果
             self.user_responses['learning_goals'] = {
@@ -236,7 +298,7 @@ class EnhancedQuestionnaire:
                 'extraction_method': 'semantic_analysis'
             }
 
-            # 🆕 基于分析结果动态选择概念
+            # 🆕 基于分析结果动态选择概念 - 但保留所有概念用于训练
             learning_goals_data = {
                 'goal_description': learning_goal,
                 'experience_level': self.user_responses['user_info']['experience_level'],
@@ -244,16 +306,16 @@ class EnhancedQuestionnaire:
                 'extracted_concepts': extracted_concepts
             }
 
-            # 动态选择概念（使用原有的逻辑）
+            # 🆕 动态选择概念用于评估（保持原有逻辑，但训练时使用所有概念）
             self.current_concepts = self.concept_selector.select_concepts_based_on_goals(learning_goals_data)
 
             print(f"\n✅ 已为您选择 {len(self.current_concepts)} 个相关概念进行评估")
             print(f"📊 学习目标分析结果:")
             print(f"   - 识别概念: {len(extracted_concepts)}个")
 
-            # 🆕 显示提取的概念
+            # 显示提取的概念
             if extracted_concepts:
-                top_concepts = [f"{concept}({score:.2f})" for concept, score in extracted_concepts[:5]]
+                top_concepts = [f"{concept}({score:.2f})" for concept, score in extracted_concepts[:8]]
                 print(f"   - 主要概念: {', '.join(top_concepts)}")
         else:
             # 回退逻辑
@@ -308,7 +370,7 @@ class EnhancedQuestionnaire:
             print(f"   - 主要概念: {', '.join(top_concepts)}")
 
     def _conduct_dynamic_concept_assessment_enhanced(self):
-        """🆕 执行动态概念评估 - 使用增强的用户网络分析器"""
+        """🆕 执行动态概念评估 - 添加概念收集"""
         print("\n📚 第三步：概念理解评估")
         print("-" * 30)
         print("请用您自己的话描述以下概念，系统将进行深层语义分析")
@@ -319,9 +381,9 @@ class EnhancedQuestionnaire:
         self.analysis_statistics['total_concepts_analyzed'] = total_concepts
 
         for i, concept in enumerate(self.current_concepts):
-            print(f"\n{'='*50}")
+            print(f"\n{'=' * 50}")
             print(f"[{i + 1}/{total_concepts}] 概念: {concept}")
-            print(f"{'='*50}")
+            print(f"{'=' * 50}")
 
             # 获取概念描述
             description = self._get_concept_description_enhanced(concept)
@@ -333,6 +395,9 @@ class EnhancedQuestionnaire:
             analysis_result = self.user_network_analyzer.analyze_concept_response(
                 concept, description
             )
+
+            # 🆕 从分析结果中收集概念
+            self.collect_concepts_from_analysis(analysis_result, 'concept_descriptions')
 
             # 🆕 显示增强的分析结果
             self._display_enhanced_analysis_results(concept, analysis_result)
@@ -501,8 +566,8 @@ class EnhancedQuestionnaire:
                 self.analysis_statistics['cognitive_patterns_frequency'][pattern] += 1
 
     def _handle_follow_up_questions_enhanced(self, concept: str, initial_answer: str,
-                                           analysis_result: Dict) -> Dict:
-        """🆕 处理追问问题 - 增强版"""
+                                             analysis_result: Dict) -> Dict:
+        """🆕 处理追问问题 - 添加概念收集"""
         follow_up_answers = {}
 
         # 🆕 基于分析结果生成更有针对性的追问
@@ -516,12 +581,17 @@ class EnhancedQuestionnaire:
                 if answer:
                     follow_up_answers[gap_type] = answer
 
-                    # 🆕 分析追问回答
+                    # 🆕 分析追问回答并收集概念
                     if self.concept_mapper:
                         follow_up_concepts = self.concept_mapper.extract_concepts_from_text(
-                            answer, concept, threshold=0.2
+                            answer, concept, threshold=0.2, top_k=15  # 🆕 增加提取数量
                         )
-                        print(f"   🔍 追问分析: 找到 {len(follow_up_concepts)} 个相关概念")
+                        # 🆕 收集追问阶段的概念
+                        for concept_name, score in follow_up_concepts:
+                            self.concept_collector['follow_up'].add(concept_name)
+                            self.concept_collector['all_concepts'].add(concept_name)
+
+                        print(f"   📥 追问概念收集: {len(follow_up_concepts)} 个相关概念")
 
         return follow_up_answers
 

@@ -33,10 +33,66 @@ except ImportError as e:
     QUESTIONNAIRE_AVAILABLE = False
     ENHANCED_QUESTIONNAIRE_AVAILABLE = False
 
-
-
 # 创建全局配置管理器实例
 config_manager = ConfigManager()
+
+# 🆕 全局概念收集器 - 在文件顶部添加
+GLOBAL_CONCEPT_COLLECTOR = {
+    'learning_goal_concepts': set(),      # 学习目标阶段提取的概念
+    'concept_description_concepts': set(), # 概念描述阶段提取的概念
+    'follow_up_concepts': set(),          # 追问阶段提取的概念
+    'all_concepts': set()                 # 所有概念的并集
+}
+
+
+def collect_concepts(concepts, stage):
+    """🆕 收集概念到全局收集器"""
+    if not concepts:
+        return
+
+    if isinstance(concepts, list):
+        for concept in concepts:
+            if isinstance(concept, tuple):
+                # 如果是(概念, 分数)格式，只取概念名
+                concept_name = concept[0]
+                GLOBAL_CONCEPT_COLLECTOR[stage].add(concept_name)
+                GLOBAL_CONCEPT_COLLECTOR['all_concepts'].add(concept_name)
+            elif isinstance(concept, str):
+                # 如果是纯概念名
+                GLOBAL_CONCEPT_COLLECTOR[stage].add(concept)
+                GLOBAL_CONCEPT_COLLECTOR['all_concepts'].add(concept)
+    elif isinstance(concepts, str):
+        GLOBAL_CONCEPT_COLLECTOR[stage].add(concepts)
+        GLOBAL_CONCEPT_COLLECTOR['all_concepts'].add(concepts)
+
+    print(f"📥 概念收集 [{stage}]: 新增 {len(concepts) if isinstance(concepts, list) else 1} 个概念")
+
+
+def get_all_collected_concepts():
+    """🆕 获取所有收集的概念"""
+    all_concepts = list(GLOBAL_CONCEPT_COLLECTOR['all_concepts'])
+    print(f"📊 概念收集统计:")
+    print(f"   学习目标阶段: {len(GLOBAL_CONCEPT_COLLECTOR['learning_goal_concepts'])} 个概念")
+    print(f"   概念描述阶段: {len(GLOBAL_CONCEPT_COLLECTOR['concept_description_concepts'])} 个概念")
+    print(f"   追问阶段: {len(GLOBAL_CONCEPT_COLLECTOR['follow_up_concepts'])} 个概念")
+    print(f"   总计: {len(all_concepts)} 个概念")
+
+    if all_concepts:
+        print(f"   前10个概念: {', '.join(all_concepts[:10])}")
+
+    return all_concepts
+
+
+def reset_concept_collector():
+    """🆕 重置概念收集器"""
+    global GLOBAL_CONCEPT_COLLECTOR
+    GLOBAL_CONCEPT_COLLECTOR = {
+        'learning_goal_concepts': set(),
+        'concept_description_concepts': set(),
+        'follow_up_concepts': set(),
+        'all_concepts': set()
+    }
+    print("🔄 概念收集器已重置")
 
 class TrainingOrchestrator:
     """训练流程协调器 - 集成增强问卷系统版本"""
@@ -339,11 +395,15 @@ def display_simple_enhanced_insights(enhanced_report: Dict):
     if recommendations.get('learning_strategies'):
         print(f"\n💡 推荐策略: {recommendations['learning_strategies'][0]}")
 
+
 def run_standard_questionnaire():
-    """运行标准问卷"""
+    """运行标准问卷 - 添加概念收集支持"""
     if not QUESTIONNAIRE_AVAILABLE:
         print("❌ 标准问卷系统不可用")
         return None
+
+    # 🆕 重置概念收集器
+    reset_concept_collector()
 
     questionnaire = InteractiveQuestionnaire()
     user_responses = questionnaire.run_complete_questionnaire()
@@ -360,10 +420,11 @@ def run_standard_questionnaire():
 
         use_config = input("\n是否使用这些个性化配置进行训练? (y/n, 默认y): ").strip().lower()
         if use_config in ['y', 'yes', '']:
-            return questionnaire_results
+            # 🆕 使用简单参数提取器
+            training_data = extract_training_parameters(questionnaire_results)
+            return training_data
 
     return None
-
 
 def run_questionnaire_system(use_enhanced: bool = True):
     """运行问卷系统收集用户数据 - 修复重复调用问题"""
@@ -612,17 +673,36 @@ def quick_test(semantic_mode='chinese'):
     return orchestrator.run_training('basic', concepts, save_results=False)
 
 
-def extract_training_parameters(enhanced_report):
-    """直接从增强问卷结果中提取训练所需参数"""
+def extract_training_parameters(enhanced_report, questionnaire_instance=None):
+    """🆕 直接从增强问卷结果中提取训练所需参数 - 使用所有收集的概念"""
     print("🔍 提取训练参数...")
 
     # 1. 提取学习参数
     params = _extract_learning_params(enhanced_report)
 
-    # 2. 提取概念列表
-    concepts = _extract_concepts(enhanced_report)
+    # 2. 🆕 优先使用所有收集的概念，而不是只使用分析的概念
+    concepts = []
 
-    # 3. 提取网络特征（可选）
+    # 首先尝试使用问卷实例收集的所有概念
+    if questionnaire_instance and hasattr(questionnaire_instance, 'get_all_collected_concepts'):
+        questionnaire_concepts = questionnaire_instance.get_all_collected_concepts()
+        if questionnaire_concepts:
+            concepts = questionnaire_concepts
+            print(f"✅ 使用问卷收集的所有概念: {len(concepts)}个")
+
+    # 如果没有问卷实例的概念，尝试使用全局收集器
+    if not concepts:
+        global_concepts = get_all_collected_concepts()
+        if global_concepts:
+            concepts = global_concepts
+            print(f"✅ 使用全局收集的所有概念: {len(concepts)}个")
+
+    # 如果还是没有概念，使用传统提取方法
+    if not concepts:
+        concepts = _extract_concepts(enhanced_report)
+        print(f"ℹ️ 使用传统概念提取方法: {len(concepts)}个")
+
+    # 3. 提取网络特征
     network_features = enhanced_report.get('network_analysis', {})
 
     print(f"✅ 参数提取完成: {len(concepts)}个概念, {len(params)}个参数")
@@ -633,7 +713,6 @@ def extract_training_parameters(enhanced_report):
         'network_features': network_features,
         'raw_questionnaire_data': enhanced_report
     }
-
 
 def _extract_learning_params(enhanced_report):
     """提取5个核心学习参数"""
@@ -649,20 +728,53 @@ def _extract_learning_params(enhanced_report):
 
 
 def _extract_concepts(enhanced_report):
-    """提取概念列表"""
-    concepts = (
-            enhanced_report.get('analyzed_concepts') or
-            list(enhanced_report.get('concept_descriptions', {}).keys()) or
-            enhanced_report.get('learning_path', {}).get('recommended_concepts', []) or
-            ['机器学习', '算法', '神经网络', '数据结构']  # 默认概念
-    )
+    """🆕 提取概念列表 - 使用所有可用概念源"""
+    # 🆕 尝试从多个来源获取概念，优先使用更多的概念
 
-    # 确保返回列表且去重
-    if isinstance(concepts, list):
-        return list(set(concepts))[:12]  # 限制数量
-    else:
-        return ['机器学习', '算法', '神经网络', '数据结构']
+    all_concepts = set()
 
+    # 1. 分析过的概念
+    analyzed_concepts = enhanced_report.get('analyzed_concepts', [])
+    all_concepts.update(analyzed_concepts)
+
+    # 2. 概念描述中的概念
+    concept_descriptions = enhanced_report.get('concept_descriptions', {})
+    description_concepts = list(concept_descriptions.keys())
+    all_concepts.update(description_concepts)
+
+    # 3. 学习路径推荐的概念
+    learning_path = enhanced_report.get('learning_path', {})
+    recommended_concepts = learning_path.get('recommended_concepts', [])
+    all_concepts.update(recommended_concepts)
+
+    # 4. 用户回答中可能包含的概念
+    user_responses = enhanced_report.get('user_responses', {})
+    if isinstance(user_responses, dict):
+        # 从学习目标中提取
+        learning_goals = user_responses.get('learning_goals', {})
+        extracted_concepts = learning_goals.get('extracted_concepts', [])
+        for concept in extracted_concepts:
+            if isinstance(concept, tuple):
+                all_concepts.add(concept[0])  # 取概念名
+            else:
+                all_concepts.add(concept)
+
+    # 🆕 如果概念太少，使用默认概念集补充
+    if len(all_concepts) < 10:
+        default_concepts = [
+            '机器学习', '算法', '神经网络', '数据结构', '编程',
+            '人工智能', '深度学习', '数学建模', '反馈', '系统思维'
+        ]
+        all_concepts.update(default_concepts)
+        print(f"🔄 使用默认概念补充，现在共有 {len(all_concepts)} 个概念")
+
+    concepts_list = list(all_concepts)
+
+    print(f"📚 最终概念集: {len(concepts_list)}个概念")
+    if concepts_list:
+        print(f"   前10个概念: {', '.join(concepts_list[:10])}")
+
+    return concepts_list
 
 def _ensure_numeric_params(params):
     """确保参数是数值类型"""
@@ -713,8 +825,9 @@ def run_questionnaire_priority_mode():
     # 基于问卷结果自动配置训练
     return _run_personalized_training(questionnaire_results)
 
+
 def run_enhanced_questionnaire_priority_mode():
-    """🆕 增强问卷优先模式 - 确保返回训练数据"""
+    """🆕 增强问卷优先模式 - 传递问卷实例用于概念收集"""
     print("\n🎯 智能增强问卷优先模式")
     print("=" * 50)
     print("💡 此模式能检测概念理解歧义，提供更精准的个性化学习路径")
@@ -724,6 +837,9 @@ def run_enhanced_questionnaire_priority_mode():
         return None
 
     try:
+        # 🆕 重置概念收集器
+        reset_concept_collector()
+
         print("🧠 初始化增强语义网络...")
         questionnaire = EnhancedQuestionnaire()
 
@@ -750,8 +866,8 @@ def run_enhanced_questionnaire_priority_mode():
             # 询问是否使用配置
             use_config = input("\n是否使用这些个性化配置进行训练? (y/n, 默认y): ").strip().lower()
             if use_config in ['y', 'yes', '']:
-                # 🆕 使用简单参数提取器
-                training_data = extract_training_parameters(enhanced_report)
+                # 🆕 使用简单参数提取器，并传递问卷实例
+                training_data = extract_training_parameters(enhanced_report, questionnaire)
                 print("✅ 参数提取完成，准备训练")
                 return training_data
             else:
@@ -764,7 +880,6 @@ def run_enhanced_questionnaire_priority_mode():
         import traceback
         traceback.print_exc()
         return None
-
 
 def _run_personalized_training(questionnaire_data):
     """运行个性化训练 - 添加调试信息"""
