@@ -69,3 +69,38 @@ STATE_ENERGY_RANGES = {
     "FATIGUED": (0.9, 1.3),   # 提高最低能耗
     "INSPIRED": (2.2, 3.2)    # 扩展灵感能耗范围
 }
+# 新增：集成训练配置
+INTEGRATION_CONFIG = {
+    'questionnaire_enabled': True,
+    'personalization_modes': {
+        'full': {
+            'use_questionnaire': True,
+            'use_network_analysis': True,
+            'use_whitebox_mapping': True
+        },
+        'standard': {
+            'use_questionnaire': True,
+            'use_network_analysis': False,
+            'use_whitebox_mapping': False
+        },
+        'quick': {
+            'use_questionnaire': False,
+            'use_network_analysis': False,
+            'use_whitebox_mapping': False
+        }
+    },
+    'training_adapters': {
+        'ai_enhanced': {
+            'adapter_class': 'trainers.AI_enhanced_trainer.AITrainer',
+            'supports_personalization': True
+        },
+        'branch_enhanced': {
+            'adapter_class': 'trainers.branch_enhanced_trainer.BranchTrainer',
+            'supports_personalization': True
+        },
+        'hybrid': {
+            'adapter_class': 'trainers.hybrid_trainer.HybridTrainer',
+            'supports_personalization': True
+        }
+    }
+}

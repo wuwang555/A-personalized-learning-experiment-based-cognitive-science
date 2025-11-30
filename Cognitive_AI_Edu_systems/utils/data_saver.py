@@ -122,16 +122,19 @@ class CognitiveDataSaver:
             # 1. 首先确保基础数据保存成功
             self._save_basic_data(result, full_base_path)
 
-            # 2. 使用报告生成器保存模式特定结果
+            # 🆕 2. 保存问卷分析数据（新增）
+            self._save_questionnaire_analysis(full_base_path)
+
+            # 3. 使用报告生成器保存模式特定结果
             if self.report_generator:
                 self.report_generator.generate_mode_specific_reports(
                     self.current_mode, result.additional_data, full_base_path
                 )
 
-            # 3. 保存学习建议 - 添加额外保护
+            # 4. 保存学习建议 - 添加额外保护
             self._save_learning_suggestions_with_fallback(result, concepts, full_base_path)
 
-            # 4. 保存配置文件
+            # 5. 保存配置文件
             self._save_config_summary(result.additional_data.get('learning_profile'), full_base_path)
 
             print(f"✅ {self.current_mode.upper()}模式数据已保存到: {self.output_dir}")
@@ -544,17 +547,25 @@ class CognitiveDataSaver:
         }
 
     def _save_config_summary(self, learning_profile, base_path):
-        """保存配置摘要"""
+        """保存配置摘要 - 增强版本，包含问卷信息"""
         config_data = {
             '保存时间': datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             '训练模式': self.current_mode,
             '语义模式': self.semantic_mode,
-            '学习风格': learning_profile or {}
+            '学习风格': learning_profile or {},
+            # 🆕 新增问卷相关信息
+            'questionnaire_used': hasattr(self, 'questionnaire_data') and self.questionnaire_data is not None,
+            'understanding_consistency': getattr(self, 'understanding_consistency', None),
+            'potential_ambiguities_count': len(getattr(self, 'potential_ambiguities', [])),
+            'analysis_method': getattr(self, 'questionnaire_data', {}).get('analysis_method', 'unknown') if hasattr(
+                self, 'questionnaire_data') else 'unknown'
         }
 
         filename = f"{base_path}_config.json"
         with open(filename, 'w', encoding='utf-8') as f:
             json.dump(config_data, f, ensure_ascii=False, indent=2)
+
+        print(f"✅ 配置摘要已保存: {filename}")
 
     def _save_error_info(self, error, base_path):
         """保存错误信息"""
@@ -589,3 +600,171 @@ class CognitiveDataSaver:
                     import shutil
                     shutil.rmtree(dir_path)
                     print(f"🗑️  清理旧目录: {dir_path}")
+
+    def set_questionnaire_data(self, questionnaire_data: Dict):
+        """设置问卷数据"""
+        self.questionnaire_data = questionnaire_data
+        print(f"✅ 问卷数据已设置，包含 {len(questionnaire_data.get('components', {}))} 个分析组件")
+
+    def set_understanding_metrics(self, consistency: float, ambiguities: List[str]):
+        """设置理解一致性指标"""
+        self.understanding_consistency = consistency
+        self.potential_ambiguities = ambiguities
+        print(f"✅ 理解一致性指标已设置: {consistency:.2f}, 潜在歧义: {len(ambiguities)}个")
+
+    def _save_questionnaire_analysis(self, base_path: str):
+        """保存问卷分析结果"""
+        if not hasattr(self, 'questionnaire_data') or not self.questionnaire_data:
+            return
+
+        try:
+            # 保存完整的问卷数据
+            filename = f"{base_path}_questionnaire_analysis.json"
+            with open(filename, 'w', encoding='utf-8') as f:
+                json.dump(self.questionnaire_data, f, ensure_ascii=False, indent=2)
+            print(f"✅ 问卷分析数据已保存: {filename}")
+
+            # 保存理解一致性指标
+            if hasattr(self, 'understanding_consistency'):
+                metrics_filename = f"{base_path}_understanding_metrics.json"
+                metrics_data = {
+                    'understanding_consistency': self.understanding_consistency,
+                    'potential_ambiguities': getattr(self, 'potential_ambiguities', []),
+                    'analysis_timestamp': datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    'training_mode': self.current_mode,
+                    'semantic_mode': self.semantic_mode
+                }
+                with open(metrics_filename, 'w', encoding='utf-8') as f:
+                    json.dump(metrics_data, f, ensure_ascii=False, indent=2)
+                print(f"✅ 理解一致性指标已保存: {metrics_filename}")
+
+            # 保存问卷摘要到Excel
+            self._save_questionnaire_summary(base_path)
+
+        except Exception as e:
+            print(f"❌ 保存问卷分析数据失败: {e}")
+
+    def _save_questionnaire_summary(self, base_path: str):
+        """保存问卷摘要到Excel"""
+        if not hasattr(self, 'questionnaire_data') or not self.questionnaire_data:
+            return
+
+        try:
+            filename = f"{base_path}_questionnaire_summary.xlsx"
+
+            with pd.ExcelWriter(filename, engine='openpyxl') as writer:
+                # 1. 学习风格摘要
+                learning_style = self.questionnaire_data.get('components', {}).get('learning_style', {})
+                if learning_style:
+                    style_data = []
+                    parameters = learning_style.get('parameters', {})
+                    for param, value in parameters.items():
+                        style_data.append({
+                            '学习参数': param,
+                            '参数值': round(value, 3),
+                            '强度等级': self._get_parameter_level(param, value),
+                            '说明': self._get_parameter_description(param)
+                        })
+
+                    if style_data:
+                        pd.DataFrame(style_data).to_excel(writer, sheet_name='学习风格参数', index=False)
+
+                # 2. 概念理解摘要
+                concept_understanding = self.questionnaire_data.get('components', {}).get('concept_understanding', {})
+                if concept_understanding:
+                    understanding_data = [{
+                        '指标': '总体理解水平',
+                        '数值': round(concept_understanding.get('overall_understanding', 0), 3),
+                        '等级': self._get_understanding_level(concept_understanding.get('overall_understanding', 0)),
+                        '说明': '基于所有评估概念的平均理解分数'
+                    }]
+
+                    pd.DataFrame(understanding_data).to_excel(writer, sheet_name='概念理解摘要', index=False)
+
+                # 3. 个性化配置摘要
+                personalized_config = self.questionnaire_data.get('personalized_config', {})
+                if personalized_config:
+                    config_data = []
+                    for strategy in personalized_config.get('recommended_strategies', []):
+                        config_data.append({
+                            '配置类型': '推荐策略',
+                            '内容': strategy
+                        })
+
+                    for priority in personalized_config.get('concept_priorities', [])[:5]:  # 前5个优先级
+                        config_data.append({
+                            '配置类型': '概念优先级',
+                            '内容': f"{priority.get('concept', '')} (优先级: {priority.get('priority_score', 0):.3f})"
+                        })
+
+                    if config_data:
+                        pd.DataFrame(config_data).to_excel(writer, sheet_name='个性化配置', index=False)
+
+                # 4. 理解一致性数据
+                if hasattr(self, 'understanding_consistency'):
+                    consistency_data = [{
+                        '指标': '理解一致性',
+                        '数值': round(self.understanding_consistency, 3),
+                        '等级': self._get_consistency_level(self.understanding_consistency),
+                        '说明': '概念理解水平的一致性程度，越高表示理解越均衡'
+                    }]
+
+                    if hasattr(self, 'potential_ambiguities') and self.potential_ambiguities:
+                        for i, ambiguity in enumerate(self.potential_ambiguities):
+                            consistency_data.append({
+                                '指标': f'潜在歧义{i + 1}',
+                                '数值': 'N/A',
+                                '等级': '需关注',
+                                '说明': ambiguity
+                            })
+
+                    pd.DataFrame(consistency_data).to_excel(writer, sheet_name='理解一致性', index=False)
+
+            print(f"✅ 问卷摘要已保存: {filename}")
+
+        except Exception as e:
+            print(f"❌ 保存问卷摘要失败: {e}")
+
+    def _get_parameter_level(self, param: str, value: float) -> str:
+        """获取参数强度等级"""
+        if value > 0.7:
+            return '高'
+        elif value > 0.5:
+            return '中'
+        elif value > 0.3:
+            return '低'
+        else:
+            return '很低'
+
+    def _get_parameter_description(self, param: str) -> str:
+        """获取参数说明"""
+        descriptions = {
+            'focus_strength': '专注能力，影响深度学习的效率',
+            'exploration_tendency': '探索倾向，影响知识广度',
+            'memory_persistence': '记忆持久性，影响长期记忆效果',
+            'abstraction_ability': '抽象能力，影响概念理解深度',
+            'cross_domain_facility': '跨领域能力，影响知识迁移'
+        }
+        return descriptions.get(param, '学习能力参数')
+
+    def _get_understanding_level(self, score: float) -> str:
+        """获取理解水平等级"""
+        if score > 0.7:
+            return '优秀'
+        elif score > 0.5:
+            return '良好'
+        elif score > 0.3:
+            return '基础'
+        else:
+            return '需要加强'
+
+    def _get_consistency_level(self, consistency: float) -> str:
+        """获取一致性等级"""
+        if consistency > 0.8:
+            return '非常一致'
+        elif consistency > 0.6:
+            return '比较一致'
+        elif consistency > 0.4:
+            return '基本一致'
+        else:
+            return '需要均衡'

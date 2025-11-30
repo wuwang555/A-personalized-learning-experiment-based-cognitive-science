@@ -87,6 +87,7 @@ class TrainingResult:
         self.energy_history = []
         self.additional_data = {}
 
+
     def validate(self):
         """验证结果完整性"""
         if self.graph is None:
