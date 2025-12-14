@@ -14,7 +14,6 @@ class TrainingUtils:
     def get_concept_set(concept_type: str = 'enhanced') -> List[str]:
         """获取概念集 - 基于实际课程动态选择"""
         try:
-            from config.core_config.concept_definitions import CONCEPT_DOMAINS
 
             # 获取所有课程概念
             all_concepts = []
@@ -125,7 +124,6 @@ class TrainingUtils:
     @staticmethod
     def _select_balanced_concepts(min_count: int, max_count: int) -> List[str]:
         """平衡选择各领域的概念"""
-        from config.core_config.concept_definitions import CONCEPT_DOMAINS
 
         selected_concepts = []
 
@@ -273,7 +271,6 @@ class TrainingUtils:
     def get_migration_friendly_concept_set(size: int = 20) -> List[str]:
         """获取有利于迁移的概念集"""
         try:
-            from config.core_config.concept_definitions import CONCEPT_DOMAINS
 
             # 确保包含足够的原理性概念
             principle_concepts = CONCEPT_DOMAINS.get('principles', [])

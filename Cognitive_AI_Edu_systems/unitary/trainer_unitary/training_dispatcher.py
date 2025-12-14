@@ -6,6 +6,10 @@
 from typing import Dict, List, Any
 from unitary.config_unitary.config_manager import ConfigManager
 from unitary.trainer_unitary.trainer_interface import BaseTrainer, TrainingResult
+from trainers.train import CognitiveTrainer,analyze_compression_centers_optimized, analyze_migration_patterns_statistical
+from trainers.AI_enhanced_trainer import AIEnhancedCognitiveTrainer
+from trainers.branch_enhanced_trainer import BranchEnhancedCognitiveTrainer
+from trainers.hybrid_trainer import HybridCognitiveTrainer
 
 class TrainingDispatcher:
     """统一训练模式分发器"""
@@ -16,16 +20,13 @@ class TrainingDispatcher:
     def create_trainer(self, mode: str, learning_profile: Dict = None) -> BaseTrainer:
         """创建训练器实例"""
         if mode == 'basic':
-            from trainers.train import CognitiveTrainer
+
             return CognitiveTrainer()
         elif mode == 'ai':
-            from trainers.AI_enhanced_trainer import AIEnhancedCognitiveTrainer
             return AIEnhancedCognitiveTrainer(learning_profile)
         elif mode == 'branch':
-            from trainers.branch_enhanced_trainer import BranchEnhancedCognitiveTrainer
             return BranchEnhancedCognitiveTrainer(learning_profile)
         elif mode == 'hybrid':
-            from trainers.hybrid_trainer import HybridCognitiveTrainer
             return HybridCognitiveTrainer(learning_profile)
         else:
             raise ValueError(f"未知的训练模式: {mode}")
@@ -58,7 +59,6 @@ class TrainingDispatcher:
         graph, improvement, migration_types = trainer.train(concepts, iterations=self.config.iterations)
 
         # 深度分析
-        from trainers.train import analyze_compression_centers_optimized, analyze_migration_patterns_statistical
         compression_ranking = analyze_compression_centers_optimized(trainer, graph)
         migration_ranking = analyze_migration_patterns_statistical(trainer, migration_types)
         migration_history = getattr(trainer, 'migration_history', [])

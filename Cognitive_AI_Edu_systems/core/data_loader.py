@@ -680,6 +680,7 @@ class CognitiveGraphDataset:
 
         return semantic_features
 
+# 标注：下面这个函里面的内容可以扩展
     def _analyze_chinese_abstraction_level(self, concept: str, definition: str) -> float:
         """改进的中文概念抽象层次分析"""
         concept_abstraction = 0.0
@@ -915,6 +916,7 @@ class CognitiveGraphDataset:
 
         return 0.3 * char_similarity + 0.7 * definition_similarity
 
+# 标注：下面这个内容可以扩展（自定义）
     def _calculate_cultural_semantic_similarity(self, concept1: str, concept2: str) -> float:
         """计算文化语义相似度"""
         # 中文特有的文化语义关联
@@ -932,6 +934,7 @@ class CognitiveGraphDataset:
 
         return 0.8 if same_group else 0.2
 
+# 标注：下面这个内容可以扩展
     def _calculate_education_semantic_similarity(self, concept1_data: Dict, concept2_data: Dict) -> float:
         """计算教育语义相似度"""
         concept1 = list(concept1_data.keys())[0] if concept1_data else ""

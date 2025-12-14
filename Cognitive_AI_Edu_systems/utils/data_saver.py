@@ -2,6 +2,7 @@ import pandas as pd
 import json
 from typing import Dict, List, Any
 import os
+import shutil
 from datetime import datetime
 from unitary.config_unitary.config_manager import ConfigManager
 from unitary.trainer_unitary.trainer_interface import TrainingResult
@@ -597,7 +598,7 @@ class CognitiveDataSaver:
 
                 for dir_name, _ in timestamp_dirs[keep_recent_count:]:
                     dir_path = os.path.join(full_mode_dir, dir_name)
-                    import shutil
+
                     shutil.rmtree(dir_path)
                     print(f"🗑️  清理旧目录: {dir_path}")
 

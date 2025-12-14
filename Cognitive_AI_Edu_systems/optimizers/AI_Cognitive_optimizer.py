@@ -1,7 +1,4 @@
-import numpy as np
 from typing import Dict, List, Any
-import random
-
 
 class CognitiveAIOptimizer:
     """认知AI优化器 - 具备自我调参能力"""

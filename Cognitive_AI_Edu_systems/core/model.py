@@ -22,7 +22,7 @@ class EnergyMinimizationModel:
         self.compression_detection_times = {}
         self.migration_detection_times = {}  # 新增：迁移检测时间记录
         self.iteration_count = 0
-
+# 标注：阈值是自设调参后的结果，已经跳过很多遍了，可能有更好的，可以试试深度学习等AI，用控制变量法或是其他的。
         # 原有的压缩检测参数 - 降低阈值促进更多压缩
         self.compression_thresholds = {
             'min_cluster_size': 2,
@@ -207,6 +207,7 @@ class EnergyMinimizationModel:
         """记录迁移检测时间"""
         self.migration_detection_times['last_migration_detection'] = self.iteration_count
 
+# 标注：下面内容可以扩展
     def _is_high_quality_principle_node(self, node: str, graph: nx.Graph) -> bool:
         """严格的高质量原理节点判断"""
         # 核心原理关键词（精确匹配）
@@ -830,6 +831,7 @@ class EnergyMinimizationModel:
 
         return base_similarity
 
+# 标注：下面内容可以扩展
     def _get_concept_domain(self, concept: str) -> str:
         """获取概念领域（简化版本）"""
         # 这里需要访问数据加载器的领域信息

@@ -4,10 +4,10 @@
 
 from typing import Dict, List, Any
 import pandas as pd
+import traceback
 from unitary.config_unitary.config_manager import ConfigManager
 from unitary.trainer_unitary.training_dispatcher import TrainingDispatcher
 from unitary.trainer_unitary.training_utils import TrainingUtils
-from analysis.multi_person.multi_person_linear_analyzer import MultiPersonLinearAnalyzer
 from analysis.multi_person.multi_person_analysis_orchestrator import MultiPersonAnalysisOrchestrator
 
 class MultiPersonOrchestrator:
@@ -67,7 +67,6 @@ class MultiPersonOrchestrator:
 
             except Exception as e:
                 print(f"   ❌ 用户{i + 1}测试失败: {e}")
-                import traceback
                 print(f"   详细错误: {traceback.format_exc()}")
                 continue
 

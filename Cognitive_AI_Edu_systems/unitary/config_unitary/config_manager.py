@@ -1,4 +1,3 @@
-import os
 from datetime import datetime
 from config.saving_config import SAVING_CONFIG, LEARNING_TEMPLATES, FILE_NAMING
 from advisors.learning_advisor import LearningAdvisor

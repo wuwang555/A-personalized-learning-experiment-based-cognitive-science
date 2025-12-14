@@ -1,6 +1,5 @@
 from abc import ABC, abstractmethod
 from typing import Dict, List, Any
-import networkx as nx
 
 
 class BaseTrainer(ABC):

@@ -7,7 +7,7 @@ import os
 # 添加项目根目录到路径
 project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.append(project_root)
-
+from unitary.trainer_unitary.training_utils import TrainingUtils
 from utils.evaluators.lightweight_evaluator import CircularFreeEvaluator
 from unitary.interaction_handler import InteractionHandler
 
@@ -32,7 +32,6 @@ class EvaluationRunner:
 
         # 获取概念集 - 延迟导入
         try:
-            from unitary.trainer_unitary.training_utils import TrainingUtils
             concept_set = TrainingUtils.get_concept_set(concept_type)
         except ImportError:
             # 回退方案

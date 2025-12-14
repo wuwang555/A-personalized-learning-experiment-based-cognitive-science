@@ -1,30 +1,32 @@
-# main.py - 集成增强问卷系统的完整版本
+# main.py
+# 基础包导入
 import argparse
 import sys
 from typing import Dict, List
 import numpy as np
-import os
-# 原有导入
+# 导入自建 unitary 包（统一）
 from unitary.config_unitary.config_manager import ConfigManager
 from unitary.trainer_unitary.trainer_interface import TrainingResult
 from unitary.trainer_unitary.training_dispatcher import TrainingDispatcher
 from unitary.interaction_handler import InteractionHandler
 from unitary.trainer_unitary.training_utils import TrainingUtils
-from utils.data_saver import CognitiveDataSaver
-from utils.report_generator import ReportGenerator
 from unitary.multi_person_orchestrator import MultiPersonOrchestrator
 
-# 🆕 增强问卷系统导入
+# 导入 utils 工具包
+from utils.data_saver import CognitiveDataSaver
+from utils.report_generator import ReportGenerator
+
+# 问卷系统 questionnaire_ai 导入
 try:
-    from questionnaire_ai_torch import (
-        InteractiveQuestionnaire,
-        QuestionnaireAnalyzer,
-        EnhancedTrainingUtils,
-        analyze_and_display_results,
-        generate_training_configuration
+    from questionnaire_ai import (
+        InteractiveQuestionnaire, # 问卷系统的互动模式（py先行版）
+        QuestionnaireAnalyzer, # 问卷系统的分析器
+        EnhancedTrainingUtils, # 问卷系统的训练器（增强版本）
+        analyze_and_display_results, # 问卷系统的集成系统的分析、显示函数
+        generate_training_configuration # 问卷系统的集成系统的配置生成器
     )
     # 🆕 新增增强问卷导入
-    from questionnaire_ai_torch.interfaces.enhanced_questionnaire import EnhancedQuestionnaire
+    from questionnaire_ai.interfaces.enhanced_questionnaire import EnhancedQuestionnaire
 
     QUESTIONNAIRE_AVAILABLE = True
     ENHANCED_QUESTIONNAIRE_AVAILABLE = True
@@ -32,6 +34,13 @@ except ImportError as e:
     print(f"⚠️  问卷系统导入失败: {e}")
     QUESTIONNAIRE_AVAILABLE = False
     ENHANCED_QUESTIONNAIRE_AVAILABLE = False
+
+try:
+    from questionnaire_ai.analyzers.chinese_semantic_analyzer import ChineseSemanticService
+    CHINESE_SEMANTIC_AVAILABLE = True
+except ImportError:
+    CHINESE_SEMANTIC_AVAILABLE = False
+    print("⚠️ 中文语义分析组件不可用")
 
 # 创建全局配置管理器实例
 config_manager = ConfigManager()
@@ -625,14 +634,18 @@ def run_interactive_mode():
         print("3. 个性化问卷模式")
         if ENHANCED_QUESTIONNAIRE_AVAILABLE:
             print("4. 🧠 智能增强问卷模式 (推荐)")
+            # 🀄 新增中文语义增强问卷选项
+            if CHINESE_SEMANTIC_AVAILABLE:
+                print("5. 🀄 智能增强问卷模式 (中文语义分析)")
 
-    mode_choice = input("请输入选择 (1-4, 默认1): ").strip()
+    mode_choice = input("请输入选择 (1-5, 默认1): ").strip()
 
     # 🆕 全局存储问卷结果，确保训练模式可以访问
     global CURRENT_QUESTIONNAIRE_RESULTS
 
     if mode_choice == '2':
         return run_multi_person_test()
+
     elif mode_choice == '3' and QUESTIONNAIRE_AVAILABLE:
         CURRENT_QUESTIONNAIRE_RESULTS = run_standard_questionnaire()
         if CURRENT_QUESTIONNAIRE_RESULTS:
@@ -641,8 +654,9 @@ def run_interactive_mode():
         else:
             print("❌ 问卷模式失败，退回标准交互模式")
             return run_basic_interactive_mode()
+
     elif mode_choice == '4' and ENHANCED_QUESTIONNAIRE_AVAILABLE:
-        # 🆕 修复：运行增强问卷并立即启动训练
+        # 🆕 增强问卷模式（标准语义）
         CURRENT_QUESTIONNAIRE_RESULTS = run_enhanced_questionnaire_priority_mode()
         if CURRENT_QUESTIONNAIRE_RESULTS:
             print("🔄 启动个性化训练...")
@@ -650,6 +664,17 @@ def run_interactive_mode():
         else:
             print("❌ 增强问卷失败，退回标准交互模式")
             return run_basic_interactive_mode()
+
+    elif mode_choice == '5' and CHINESE_SEMANTIC_AVAILABLE:
+        # 🀄 中文语义增强问卷模式
+        CURRENT_QUESTIONNAIRE_RESULTS = run_chinese_enhanced_questionnaire()
+        if CURRENT_QUESTIONNAIRE_RESULTS:
+            print("🔄 启动个性化训练...")
+            return _run_personalized_training(CURRENT_QUESTIONNAIRE_RESULTS)
+        else:
+            print("❌ 中文语义增强问卷失败，退回标准交互模式")
+            return run_basic_interactive_mode()
+
     else:
         # 🆕 默认运行基础训练，但检查是否有缓存的问卷数据
         if CURRENT_QUESTIONNAIRE_RESULTS:
@@ -660,6 +685,80 @@ def run_interactive_mode():
 
         print("🔄 启动基础训练模式...")
         return run_basic_interactive_mode()
+
+
+def run_chinese_enhanced_questionnaire():
+    """🀄 运行中文语义增强问卷"""
+    print("\n🎯 中文语义增强问卷模式")
+    print("=" * 50)
+    print("💡 此模式分析中文表达的深层语义结构，特别适合中文母语用户")
+    print("   将识别中文元概念，分析思维模式，提供个性化学习建议\n")
+
+    if not CHINESE_SEMANTIC_AVAILABLE:
+        print("❌ 中文语义分析组件不可用，使用标准增强问卷")
+        return run_enhanced_questionnaire_priority_mode()
+
+    try:
+        # 🆕 重置概念收集器
+        reset_concept_collector()
+
+        print("🀄 初始化中文语义分析...")
+
+        # 创建中文语义增强的问卷实例
+        from questionnaire_ai.interfaces.questionnaire_cli import InteractiveQuestionnaire
+        questionnaire = InteractiveQuestionnaire(semantic_mode='chinese')
+
+        # 检查组件状态
+        if not hasattr(questionnaire, 'chinese_semantic'):
+            print("❌ 中文语义分析组件初始化失败")
+            return None
+
+        # 运行问卷
+        print("🀄 开始中文语义增强问卷...")
+        enhanced_report = questionnaire.run_complete_questionnaire()
+
+        if enhanced_report:
+            print("✅ 中文语义增强问卷分析完成!")
+
+            # 显示简化的中文语义分析结果
+            print("\n🀄 中文语义分析摘要:")
+
+            # 显示学习风格
+            learning_style = enhanced_report.get('learning_style', {})
+            if learning_style:
+                print(f"   学习风格: {learning_style.get('style', '未知')}")
+
+            # 显示概念理解质量
+            concept_descriptions = enhanced_report.get('concept_descriptions', {})
+            if concept_descriptions:
+                print(f"   评估概念: {len(concept_descriptions)}个")
+
+            # 显示学习路径
+            learning_path = enhanced_report.get('learning_path', {})
+            if learning_path:
+                concepts = learning_path.get('recommended_concepts', [])
+                if concepts:
+                    print(f"   推荐学习概念: {len(concepts)}个")
+                    print(f"   前5个概念: {', '.join(concepts[:5])}")
+
+            # 询问是否使用配置
+            use_config = input("\n是否使用这些个性化配置进行训练? (y/n, 默认y): ").strip().lower()
+            if use_config in ['y', 'yes', '']:
+                # 使用简单参数提取器
+                training_data = extract_training_parameters(enhanced_report, questionnaire)
+                print("✅ 中文语义参数提取完成，准备训练")
+                return training_data
+            else:
+                print("⏭️ 用户选择不使用问卷配置")
+                return None
+
+        return None
+
+    except Exception as e:
+        print(f"❌ 中文语义增强问卷运行失败: {e}")
+        import traceback
+        traceback.print_exc()
+        return None
 
 def quick_test(semantic_mode='chinese'):
     """快速测试函数"""

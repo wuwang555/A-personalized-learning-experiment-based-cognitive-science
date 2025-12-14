@@ -6,9 +6,14 @@ import pandas as pd
 import numpy as np
 from typing import List, Dict, Any
 import os
+import traceback
 from datetime import datetime
 from sklearn.cluster import KMeans
 from sklearn.preprocessing import StandardScaler
+from sklearn.decomposition import PCA
+from sklearn.decomposition import FactorAnalysis
+from scipy.linalg import inv
+from scipy.stats import chi2
 import matplotlib.pyplot as plt
 import seaborn as sns
 import scipy.stats as stats
@@ -729,12 +734,12 @@ class MultiPersonLinearAnalyzer:
                 return {'错误': '样本量不足进行多变量分析'}
 
             # 标准化数据
-            from sklearn.preprocessing import StandardScaler
+
             scaler = StandardScaler()
             features_scaled = scaler.fit_transform(features_df)
 
             # 1. 主成分分析 (PCA)
-            from sklearn.decomposition import PCA
+
             pca = PCA()
             pca_components = pca.fit_transform(features_scaled)
 
@@ -747,7 +752,7 @@ class MultiPersonLinearAnalyzer:
             }
 
             # 2. 因子分析 (使用主成分法)
-            from sklearn.decomposition import FactorAnalysis
+
             n_components = len([ev for ev in pca.explained_variance_ if ev > 1])  # Kaiser准则
             n_components = max(2, min(n_components, 5))  # 限制2-5个因子
 
@@ -785,7 +790,7 @@ class MultiPersonLinearAnalyzer:
     def _calculate_kmo_test(self, data: np.ndarray) -> Dict:
         """计算KMO抽样适当性检验"""
         try:
-            from scipy.linalg import inv
+
             corr_matrix = np.corrcoef(data.T)
             inv_corr = inv(corr_matrix)
             n_variables = corr_matrix.shape[0]
@@ -813,7 +818,7 @@ class MultiPersonLinearAnalyzer:
     def _calculate_bartlett_test(self, data: np.ndarray) -> Dict:
         """计算Bartlett球形检验"""
         try:
-            from scipy.stats import chi2
+
             corr_matrix = np.corrcoef(data.T)
             n = data.shape[0]
             p = data.shape[1]
@@ -953,7 +958,7 @@ class MultiPersonLinearAnalyzer:
 
         except Exception as e:
             print(f"QCA分析出错: {e}")
-            import traceback
+
             print(f"详细错误: {traceback.format_exc()}")
             return {'错误': str(e)}
 

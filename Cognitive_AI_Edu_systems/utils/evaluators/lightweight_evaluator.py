@@ -1,13 +1,13 @@
 """
 解决循环依赖的评估器 - 使用延迟导入
 """
-import networkx as nx
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from typing import Dict, List, Tuple
+from typing import Dict, List
 import os
 from datetime import datetime
+from unitary.config_unitary.config_manager import ConfigManager
+from unitary.trainer_unitary.training_dispatcher import TrainingDispatcher
 
 
 class CircularFreeEvaluator:
@@ -28,9 +28,6 @@ class CircularFreeEvaluator:
 
         try:
             # 延迟导入训练相关模块
-            from unitary.config_unitary.config_manager import ConfigManager
-            from unitary.trainer_unitary.training_dispatcher import TrainingDispatcher
-            from unitary.trainer_unitary.training_utils import TrainingUtils
 
             # 创建配置
             config = ConfigManager()

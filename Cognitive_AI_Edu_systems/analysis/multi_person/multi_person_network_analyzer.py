@@ -4,15 +4,12 @@
 import pandas as pd
 import numpy as np
 import networkx as nx
-from typing import Dict, List, Any, Tuple
+from typing import Dict
 import os
 from datetime import datetime
-import matplotlib.pyplot as plt
-import seaborn as sns
-from sklearn.manifold import TSNE
-from sklearn.decomposition import PCA
-from scipy import stats
 import warnings
+import traceback
+from sklearn.metrics.pairwise import cosine_similarity
 
 warnings.filterwarnings('ignore')
 
@@ -94,7 +91,6 @@ class MultiPersonNetworkAnalyzer:
             X = df[available_features].fillna(0).values
 
             # 计算相似性矩阵
-            from sklearn.metrics.pairwise import cosine_similarity
             similarity_matrix = cosine_similarity(X)
 
             # 构建网络
@@ -767,5 +763,5 @@ class MultiPersonNetworkAnalyzer:
 
         except Exception as e:
             print(f"❌ 保存网状分析结果时出错: {e}")
-            import traceback
+
             print(f"详细错误: {traceback.format_exc()}")

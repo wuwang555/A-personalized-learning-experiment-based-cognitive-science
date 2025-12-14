@@ -4,9 +4,9 @@
 """
 
 import pandas as pd
-import numpy as np
-from typing import Dict, List, Any, Tuple
-from datetime import datetime
+import traceback
+from typing import Dict, List
+
 
 
 class AnalysisCore:
@@ -323,7 +323,7 @@ class AnalysisCore:
 
             except Exception as e:
                 print(f"  ❌ 处理模式 {mode} 时出错: {e}")
-                import traceback
+
                 traceback.print_exc()
                 continue
 
