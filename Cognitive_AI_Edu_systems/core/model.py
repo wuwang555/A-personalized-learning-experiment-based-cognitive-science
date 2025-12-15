@@ -116,7 +116,6 @@ class EnergyMinimizationModel:
 
         migration_updates = []
         for path in recent_paths:
-            # 保持原有逻辑完全不变
             principle_nodes = [node for node in path if self._is_high_quality_principle_node(node, graph)]
 
             if not principle_nodes:

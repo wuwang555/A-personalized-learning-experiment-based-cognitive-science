@@ -14,19 +14,16 @@ class CognitiveGraphDataset:
         self.chinese_meta_structure_map = CHINESE_META_STRUCTURE_MAP
         self.chinese_meta_semantics = CHINESE_META_SEMANTICS
 
-        # 新增中文语义配置
         self.chinese_concept_hierarchy = CHINESE_CONCEPT_HIERARCHY
         self.chinese_semantic_relations = CHINESE_SEMANTIC_RELATIONS
         self.chinese_semantic_enhancement = CHINESE_SEMANTIC_ENHANCEMENT
 
-        # 语义模式配置
         self.semantic_config = SEMANTIC_CONFIG.copy()
         if semantic_mode:
             self.semantic_config['semantic_mode'] = semantic_mode
 
         self.similarity_config = SEMANTIC_SIMILARITY_CONFIG
 
-        # 新增缓存
         self.meta_feature_cache = {}
         self.keyword_cache = {}
         self._keyword_cache = {}
