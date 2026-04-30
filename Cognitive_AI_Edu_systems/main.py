@@ -139,16 +139,20 @@ class TrainingOrchestrator:
         # 格式化结果
         result = self.dispatcher.format_training_result(raw_results, mode, final_learning_profile)
 
-        # 🆕 简化的问卷信息添加
+        # 🆕 简化的问卷信息添加（兼容新旧格式）
         if questionnaire_results:
             result.questionnaire_used = True
             # 直接从问卷数据中提取置信度
             result.analysis_confidence = questionnaire_results.get('overall_confidence', 0.5)
-            # 学习风格信息
+            # 学习风格信息 - 兼容新旧格式
             if 'learning_style' in questionnaire_results:
                 result.learning_style = questionnaire_results['learning_style']
             elif 'components' in questionnaire_results:
                 result.learning_style = questionnaire_results['components'].get('learning_style', {})
+            else:
+                # 新格式增强问卷：从 raw_questionnaire_data 中提取
+                raw_data = questionnaire_results.get('raw_questionnaire_data', {})
+                result.learning_style = raw_data.get('learning_style', {})
 
         # 保存结果
         if save_results:
@@ -233,7 +237,6 @@ class TrainingOrchestrator:
             'cross_domain_facility': 0.5
         }
 
-
     def run_comparison(self, concepts: List[str], learning_profile: Dict = None,
                        save_results: bool = False, custom_config: Dict = None,
                        questionnaire_results: Dict = None) -> Dict:
@@ -245,9 +248,17 @@ class TrainingOrchestrator:
             print(f"\n" + "=" * 50)
             print(f"模式: {mode}认知训练")
             if questionnaire_results:
-                style = questionnaire_results['components']['learning_style']['style_classification']
-                consistency = questionnaire_results.get('components', {}).get('learning_style', {}).get(
-                    'understanding_consistency', 0)
+                # 🆕 兼容新旧问卷数据结构
+                if 'components' in questionnaire_results:
+                    # 旧格式：标准问卷
+                    style = questionnaire_results['components']['learning_style']['style_classification']
+                    consistency = questionnaire_results.get('components', {}).get('learning_style', {}).get(
+                        'understanding_consistency', 0)
+                else:
+                    # 新格式：增强问卷
+                    raw_data = questionnaire_results.get('raw_questionnaire_data', {})
+                    style = raw_data.get('learning_style', {}).get('style', '未知')
+                    consistency = raw_data.get('concept_understanding', {}).get('overall_understanding', 0.5)
                 print(f"个性化配置: {style}学习风格 (理解一致性: {consistency:.2f})")
             print("=" * 50)
 

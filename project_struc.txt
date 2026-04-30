@@ -1,0 +1,203 @@
+C:.
+│  .gitignore
+│  CHANGELOG.md
+│  Cognitive_AI_Edu_systems.pdf
+│  Cognitive_AI_Edu_systems.png
+│  Cognitive_AI_Edu_systems.xmind
+│  LICENSE
+│  Pycharm实验数据.docx
+│  README.md
+│  README_zh.md
+│
+├─Scripts
+│          activate
+│          activate.bat
+│          Activate.ps1
+│          deactivate.bat
+│          pip.exe
+│          pip3.12.exe
+│          pip3.exe
+│          python.exe
+│          pythonw.exe
+│
+├─article
+│      system_architecture.png
+│      认知教育系统的计算理论基础与技术实现：基于能量最小化的多模式认知训练框架.pdf
+│      认知教育系统的计算理论基础与技术实现：基于能量最小化的多模式认知训练框架.synctex.gz
+│      认知教育系统的计算理论基础与技术实现：基于能量最小化的多模式认知训练框架.tex
+│      认知的几何与动力学图论2.docx
+│
+├─Cognitive_AI_Edu_systems
+│  │  main.py
+│  │  py.py
+│  │  __init__.py
+│  │
+│  ├─advisors
+│  │  │  efficiency_advisor.py
+│  │  │  learning_advisor.py
+│  │  │  report_advisor.py
+│  │  │  __init__.py
+│  │
+│  ├─ai_enhancement
+│  │  │  generative_advisor.py
+│  │  │  parameter_optimizer.py
+│  │  │  questionnaire_ai.py
+│  │  │  __init__.py
+│  │  │
+│  │  └─prompt_templates
+│  │          analysis_prompts.py
+│  │          learning_prompts.py
+│  │          practice_prompts.py
+│  │
+│  ├─analysis
+│  │  │  analysis_core.py
+│  │  │  __init__.py
+│  │  │
+│  │  ├─multi_person
+│  │  │  │  multi_person_analysis_orchestrator.py
+│  │  │  │  multi_person_linear_analyzer.py
+│  │  │  │  multi_person_network_analyzer.py
+│  │  │  │  __init__.py
+│  │  │
+│  │  ├─single_person
+│  │  │      __init__.py
+│  │
+│  ├─config
+│  │  │  ai_enhancement_config.py
+│  │  │  base_params.py
+│  │  │  learning_advisor_config.py
+│  │  │  saving_config.py
+│  │  │  __init__.py
+│  │  │
+│  │  ├─core_config
+│  │  │  │  chinese_semantic.py
+│  │  │  │  concept_definitions.py
+│  │  │  │  network_config.py
+│  │  │  │  semantic_config.py
+│  │  │  │  training_config.py
+│  │  │  │  __init__.py
+│  │  │  │
+│  │  │  └─__pycache__
+│  │  │          chinese_semantic.cpython-312.pyc
+│  │  │          chinese_semantic.cpython-39.pyc
+│  │  │          concept_definitions.cpython-312.pyc
+│  │  │          concept_definitions.cpython-39.pyc
+│  │  │          network_config.cpython-312.pyc
+│  │  │          network_config.cpython-39.pyc
+│  │  │          semantic_config.cpython-312.pyc
+│  │  │          semantic_config.cpython-39.pyc
+│  │  │          training_config.cpython-312.pyc
+│  │  │          training_config.cpython-39.pyc
+│  │  │          __init__.cpython-312.pyc
+│  │  │          __init__.cpython-39.pyc
+│  │
+│  ├─core
+│  │  │  data_loader.py
+│  │  │  model.py
+│  │  │  semantic_network.py
+│  │  │  __init__.py
+│  ├─optimizers
+│  │  │  AI_Cognitive_optimizer.py
+│  │  │  branch_explorer.py
+│  │  │  __init__.py
+│  │
+│  ├─questionnaire_ai
+│  │  │  __init__.py
+│  │  │
+│  │  ├─analyzers
+│  │  │  │  chinese_semantic_analyzer.py
+│  │  │  │  user_network_analyzer.py
+│  │  │  │  __init__.py
+│  │  │
+│  │  ├─core
+│  │  │  │  parameter_mapper.py
+│  │  │  │  questionnaire_core.py
+│  │  │  │  semantic_concept_mapper.py
+│  │  │  │  __init__.py
+│  │  │
+│  │  ├─data
+│  │  │  │  question_bank.py
+│  │  │  │  __init__.py
+│  │  │
+│  │  ├─interfaces
+│  │  │  │  enhanced_questionnaire.py
+│  │  │  │  questionnaire_cli.py
+│  │  │  │  __init__.py
+│  │  │
+│  │  ├─utils
+│  │  │  │  dynamic_concept_selector.py
+│  │  │  │  follow_up_engine.py
+│  │  │  │  realtime_network_updater.py
+│  │  │  │  residual_calibrator.py
+│  │  │  │  training_utils_ext.py
+│  │  │  │  __init__.py
+│  │
+│  ├─result
+│  │   (...)
+│  │
+│  ├─trainers
+│  │  │  AI_enhanced_trainer.py
+│  │  │  branch_enhanced_trainer.py
+│  │  │  hybrid_trainer.py
+│  │  │  train.py
+│  │  │  __init__.py
+│  │
+│  ├─unitary
+│  │  │  common_utils.py
+│  │  │  interaction_handler.py
+│  │  │  multi_person_orchestrator.py
+│  │  │  __init__.py
+│  │  │
+│  │  ├─config_unitary
+│  │  │  │  config_manager.py
+│  │  │  │  __init__.py
+│  │  │  │
+│  │  │
+│  │  ├─trainer_unitary
+│  │  │  │  trainer_interface.py
+│  │  │  │  training_dispatcher.py
+│  │  │  │  training_orchestrator.py
+│  │  │  │  training_utils.py
+│  │  │  │  __init__.py
+│  │
+│  ├─utils
+│  │  │  data_saver.py
+│  │  │  report_generator.py
+│  │  │  __init__.py
+│  │  │
+│  │  ├─evaluators
+│  │  │  │  comprehensive_evaluator.py
+│  │  │  │  evaluation_orchestrator.py
+│  │  │  │  lightweight_evaluator.py
+│  │  │  │  __init__.py
+│  │  │  │
+│  │  │  ├─results
+│  │  │  │  ├─evaluation
+│  │  │  │  │      real_mode_comparison_3000iter_20251113_120516.csv
+│  │  │  │  │      real_mode_comparison_8000iter_20251106_171110.csv
+│  │  │  │  │      real_performance_chinese_ai_3000iter_20251113_120509.csv
+│  │  │  │  │      real_performance_chinese_ai_8000iter_20251106_165745.csv
+│  │  │  │  │
+│  │  │  │  ├─mode_evaluation
+│  │  │  │  │      mode_comparison_chinese_20251105_234344.txt
+│  │  │  │  │      mode_metrics_chinese_20251105_234344.csv
+│  │  │  │  │
+│  │  │  │  └─training
+│  │  │  └─__pycache__
+│  │  │          __init__.cpython-39.pyc
+│  │  │
+│  │  └─__pycache__
+│  │          data_saver.cpython-312.pyc
+│  │          data_saver.cpython-39.pyc
+│  │          report_generator.cpython-312.pyc
+│  │          report_generator.cpython-39.pyc
+│  │          __init__.cpython-312.pyc
+│  │          __init__.cpython-39.pyc
+│  │
+│  └─__pycache__
+│          main.cpython-39.pyc
+│          py.cpython-312.pyc
+│          __init__.cpython-39.pyc
+│
+└─example
+        example_01.txt

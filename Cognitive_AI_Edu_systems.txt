@@ -1,0 +1,187 @@
+### advisors
+- advisors-learning_advisor.py
+  - 基础包：numpy, typing
+  - 自建包：无
+- advisors-efficiency_advisor.py
+  - 基础包：numpy, typing
+  - 自建包：无
+- advisors-report_advisor.py
+  - 基础包：numpy, typing
+  - 自建包：无
+
+---
+
+### analysis
+- analysis-multi_person_orchestrator.py
+  - 基础包：pandas, json, typing, os, random
+  - 自建包：无
+- analysis-multi_person_linear_analysis.py
+  - 基础包：pandas, json, typing, os, random, cluster, preprocessing, stats, ai_models
+  - 自建包：analysis-multi_person_orchestrator.py
+- analysis-multi_person_network_analysis.py
+  - 基础包：pandas, json, typing, os, random, networkx
+  - 自建包：analysis-multi_person_orchestrator.py
+- analysis-analysis_conway.py
+  - 基础包：pandas, typing
+  - 自建包：无
+
+---
+
+### config
+- config-learning_config.py
+  - 基础包：无
+  - 自建包：config-core_config-generic_config.py
+- config-core_config-generic_config.py
+  - 基础包：无
+  - 自建包：无
+- config-core_config-chinese_semantic.py
+  - 基础包：无
+  - 自建包：无
+- config-core_config-concept_definitions.py
+  - 基础包：无
+  - 自建包：无
+- config-core_config-network_config.py
+  - 基础包：无
+  - 自建包：无
+- config-core_config-training_config.py
+  - 基础包：无
+  - 自建包：无
+- config-learning_advisor_config.py
+  - 基础包：无
+  - 自建包：config-core_config-training_config.py
+
+---
+
+### core
+- core-data_loader.py
+  - 基础包：numpy, typing
+  - 自建包：config-core_config-generic_config.py, config-core_config-chinese_semantic.py, config-core_config-concept_definitions.py
+- core-model.py
+  - 基础包：numpy, typing
+  - 自建包：config-core_config-network_config.py, config-core_config-training_config.py
+- core-semantic_network.py
+  - 基础包：numpy, typing
+  - 自建包：config-core_config-network_config.py, config-core_config-concept_definitions.py
+
+---
+
+### optimizers
+- optimizers-branch_orchestrator.py
+  - 基础包：numpy, typing
+  - 自建包：无
+- optimizers-ai_cognitive_optimizer.py
+  - 基础包：numpy, typing
+  - 自建包：无
+
+---
+
+### questionnaire_ai
+- questionnaire_ai-analyzers-chinese_semantic_analyzer.py
+  - 基础包：numpy, typing
+  - 自建包：config-core_config-chinese_semantic.py
+- questionnaire_ai-analyzers-user_network_analyzer.py
+  - 基础包：numpy, typing
+  - 自建包：无
+- questionnaire_ai-core-parameter_mapper.py
+  - 基础包：numpy, typing
+  - 自建包：questionnaire_ai-data-question_bank.py
+- questionnaire_ai-core-questionnaire_conway.py
+  - 基础包：numpy, typing
+  - 自建包：config-core_config-concept_definitions.py, core-semantic_network.py, questionnaire_ai-core-parameter_mapper.py
+- questionnaire_ai-core-semantic_concept_mapper.py
+  - 基础包：numpy, typing
+  - 自建包：无
+- questionnaire_ai-data-question_bank.py
+  - 基础包：typing, collections
+  - 自建包：无
+- questionnaire_ai-enhanced_questionnaire.py
+  - 基础包：无
+  - 自建包：questionnaire_ai-analyzers-chinese_semantic_analyzer.py, questionnaire_ai-analyzers-user_network_analyzer.py, questionnaire_ai-core-parameter_mapper.py, questionnaire_ai-core-questionnaire_conway.py, questionnaire_ai-core-semantic_concept_mapper.py, questionnaire_ai-data-question_bank.py, core-semantic_network.py
+- questionnaire_ai-interfaces-questionnaire_api.py
+  - 基础包：numpy, typing
+  - 自建包：questionnaire_ai-enhanced_questionnaire.py
+- questionnaire_ai-utils-dynamic_concept_selector.py
+  - 基础包：numpy, typing
+  - 自建包：config-core_config-concept_definitions.py
+- questionnaire_ai-utils-follow_up_analyzer.py
+  - 基础包：numpy, typing
+  - 自建包：无
+- questionnaire_ai-utils-realtime_network_updater.py
+  - 基础包：numpy, typing
+  - 自建包：无
+- questionnaire_ai-utils-response_calibrator.py
+  - 基础包：numpy, typing
+  - 自建包：无
+- questionnaire_ai-utils-training_utils_ent.py
+  - 基础包：numpy, typing
+  - 自建包：questionnaire_ai-core-questionnaire_conway.py, trainers-trainer_unitary.py
+
+---
+
+### trainers
+- trainers-ai_enhanced_trainer.py
+  - 基础包：numpy, typing
+  - 自建包：core-data_loader.py, core-model.py, optimizers-ai_cognitive_optimizer.py
+- trainers-branch_enhanced_trainer.py
+  - 基础包：numpy, typing
+  - 自建包：core-data_loader.py, core-model.py, optimizers-branch_orchestrator.py
+- trainers-hybrid_trainer.py
+  - 基础包：numpy, typing
+  - 自建包：core-data_loader.py, core-model.py, optimizers-branch_orchestrator.py, trainers-ai_enhanced_trainer.py, trainers-branch_enhanced_trainer.py
+- trainers-t5_train.py
+  - 基础包：numpy, typing
+  - 自建包：core-data_loader.py, core-model.py, utils-data_saver.py
+
+---
+
+### unitary
+- unitary-config_unitary-config_manager.py
+  - 基础包：numpy, typing
+  - 自建包：无
+- unitary-trainer_interface.py
+  - 基础包：numpy, typing
+  - 自建包：无
+- unitary-training_dispatcher.py
+  - 基础包：numpy, typing
+  - 自建包：无
+- unitary-trainer_unitary.py
+  - 基础包：numpy, typing
+  - 自建包：unitary-config_unitary-config_manager.py, trainers-ai_enhanced_trainer.py, trainers-branch_enhanced_trainer.py, trainers-hybrid_trainer.py, trainers-t5_train.py
+- unitary-training_orchestrator.py
+  - 基础包：numpy, typing
+  - 自建包：unitary-config_unitary-config_manager.py, unitary-trainer_unitary.py, unitary-training_dispatcher.py, utils-data_saver.py, utils-report_generator.py
+
+---
+
+### utils
+- utils-common_utils.py
+  - 基础包：无
+  - 自建包：config-core_config-concept_definitions.py
+- utils-interaction_handler.py
+  - 基础包：无
+  - 自建包：无
+- utils-multi_person_analyzer.py
+  - 基础包：无
+  - 自建包：config-core_config-concept_definitions.py, analysis-multi_person_orchestrator.py, analysis-multi_person_linear_analysis.py, analysis-multi_person_network_analysis.py
+- utils-data_saver.py
+  - 基础包：无
+  - 自建包：无
+- utils-report_generator.py
+  - 基础包：无
+  - 自建包：analysis-analysis_conway.py
+- utils-comprehensive_evaluator.py
+  - 基础包：无
+  - 自建包：无
+- utils-solutions-evaluation_orchestrator.py
+  - 基础包：无
+  - 自建包：utils-comprehensive_evaluator.py, trainers-ai_enhanced_trainer.py, trainers-branch_enhanced_trainer.py, trainers-hybrid_trainer.py, trainers-t5_train.py
+- utils-solutions-lightweight_evaluator.py
+  - 基础包：无
+  - 自建包：unitary-config_unitary-config_manager.py, unitary-trainer_unitary.py, unitary-training_dispatcher.py
+
+---
+
+### main.py
+- main.py
+  - 基础包：argparse, sys
+  - 自建包：config-core_config、unitary、utils、questionnaire_ai、advisors、analysis、optimizers、core、trainers 下的所有模块文件
